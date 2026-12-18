@@ -6,7 +6,7 @@
   var root = typeof globalThis !== 'undefined' ? globalThis : window;
   var ET = root.EasyTrac = root.EasyTrac || {};
 
-  ET.version = '1.1.22'; /* tools/build.mjs replace con la versión de package.json */
+  ET.version = '1.1.23'; /* tools/build.mjs replace con la versión de package.json */
 
   ET.log = function () {
     try { console.log.apply(console, ['[EasyTrac]'].concat([].slice.call(arguments))); } catch (e) {}
@@ -468,7 +468,7 @@
   if (document.getElementById('easytrac-tokens')) return;
   var st = document.createElement('style');
   st.id = 'easytrac-tokens';
-  st.textContent = "/* house-ui — CNE flat style. Load AFTER bootstrap.css (v3 or v5). No !important. */\n\n@font-face {\n  font-family: 'Geist Pixel';\n  font-style: normal;\n  font-weight: 400;\n  font-display: swap;\n  src: url('https://cdn.jsdelivr.net/npm/@fontsource/geist-pixel/files/geist-pixel-latin-400-normal.woff2') format('woff2');\n}\n\n:root {\n  --ui-font: 'Geist Pixel', ui-monospace, monospace;\n  --ui-bg: #fff;\n  --ui-fg: #333;\n  --ui-muted: #706F6F;\n  --ui-border: #e5e5e5;\n  --ui-border-strong: #ddd;\n  --ui-border-input: #ccc;\n  --ui-header: #706F6F;\n  --ui-header-hover: #555454;\n  --ui-primary: #2EA836;\n  --ui-primary-hover: #317636;\n  --ui-danger: #C60C0E;\n  --ui-danger-hover: #701617;\n  --ui-link: #337ab7;\n  --ui-link-hover: #23527c;\n  --ui-focus: #66afe9;\n  --ui-warn-bg: #fcf8e3;\n  --ui-warn-border: #faebcc;\n  --ui-warn-fg: #8a6d3b;\n  --ui-ok-bg: #dff0d8;\n  --ui-ok-border: #d6e9c6;\n  --ui-ok-fg: #3c763d;\n  --ui-err-bg: #f2dede;\n  --ui-err-border: #ebccd1;\n  --ui-err-fg: #a94442;\n}\n\nbody { font-family: var(--ui-font); color: var(--ui-fg); background-color: var(--ui-bg); }\nh1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,\nbutton, input, select, textarea, .form-control, .form-select, .btn,\n.table, .navbar, .navbar-brand, .navbar-nav > li > a, .dropdown-menu, .modal-title,\n.panel-title, .card-title, .list-group-item, .breadcrumb, .pagination, .pager, .badge, .label,\n.alert, .nav-tabs, .nav-pills, .popover, .tooltip { font-family: var(--ui-font); }\n\n/* Flat: no gradients. Loaded later, so equal specificity beats Bootstrap. */\n.btn, .btn-default, .btn-primary, .btn-success, .btn-info, .btn-warning, .btn-danger, .btn-link,\n.navbar, .navbar-default, .navbar-inverse, .navbar-brand, .navbar-nav > li > a,\n.progress, .progress-bar, .carousel-control, .accordion-button,\n.modal-header, .modal-footer, .dropdown-menu, .well, .alert,\n.alert-info, .alert-success, .alert-warning, .alert-danger, .alert-error,\n.panel-default > .panel-heading, .panel-primary > .panel-heading, .panel-success > .panel-heading,\n.panel-info > .panel-heading, .panel-warning > .panel-heading, .panel-danger > .panel-heading { background-image: none; }\n\n/* Square corners. */\n.btn, .btn-group .btn, .form-control, .form-select, .input-group-addon, .input-group-btn > .btn,\n.panel, .panel-heading, .panel-body, .panel-footer, .card, .card-header, .card-body, .card-footer,\n.accordion-item, .accordion-button, .alert, .modal-content, .modal-header, .modal-footer,\n.dropdown-menu, .well, .thumbnail, .nav-tabs > li > a, .nav-pills > li > a,\n.badge, .label, .popover, .tooltip-inner, .progress, .progress-bar, .breadcrumb,\n.pagination > li > a, .pagination > li > span, .pager li > a, .list-group-item:first-child, .list-group-item:last-child { border-radius: 0; }\n\n/* Flat depth. */\n.btn, .panel, .card, .alert, .modal-content, .well, .thumbnail, .popover, .dropdown-menu,\n.form-control, .form-select, .progress, .toast, .offcanvas, .accordion-button { box-shadow: none; }\n.btn:active, .btn.active, .btn:focus { box-shadow: none; }\n\n/* Header. */\n.navbar-brand, .navbar .nav-link { color: #fff; }\n.navbar-brand:hover, .navbar-brand:focus, .navbar .nav-link:hover, .navbar .nav-link:focus { color: #fff; }\n.navbar, .navbar-default, .navbar-inverse { background-color: var(--ui-header); border-color: var(--ui-header-hover); border-radius: 0; }\n.navbar-default .navbar-brand, .navbar-default .navbar-nav > li > a,\n.navbar-inverse .navbar-brand, .navbar-inverse .navbar-nav > li > a { color: #fff; }\n.navbar-default .navbar-nav > li > a:hover, .navbar-default .navbar-nav > li > a:focus,\n.navbar-inverse .navbar-nav > li > a:hover, .navbar-inverse .navbar-nav > li > a:focus { color: #fff; background-color: var(--ui-header-hover); }\n\n/* Buttons. */\n.btn-primary { background-color: var(--ui-primary); border-color: var(--ui-primary); color: #fff; }\n.btn-primary:hover, .btn-primary:focus, .btn-primary:active, .btn-primary.active,\n.btn-primary:disabled, .btn-primary.disabled, .open > .dropdown-toggle.btn-primary { background-color: var(--ui-primary-hover); border-color: var(--ui-primary-hover); color: #fff; }\n.btn-danger { background-color: var(--ui-danger); border-color: var(--ui-danger); color: #fff; }\n.btn-danger:hover, .btn-danger:focus, .btn-danger:active, .btn-danger.active,\n.btn-danger:disabled, .btn-danger.disabled, .open > .dropdown-toggle.btn-danger { background-color: var(--ui-danger-hover); border-color: var(--ui-danger-hover); color: #fff; }\n.btn-default { background-color: #fff; border-color: var(--ui-border-input); color: var(--ui-fg); }\n.btn-default:hover, .btn-default:focus, .btn-default:active, .btn-default.active { background-color: #f5f5f5; border-color: var(--ui-border-input); color: var(--ui-fg); }\n\n/* Forms. */\n.form-control, .form-select { border: 1px solid var(--ui-border-input); background-color: #fff; color: var(--ui-fg); }\n.form-control:focus, .form-select:focus { border-color: var(--ui-focus); box-shadow: 0 0 8px rgba(102, 175, 233, .6); outline: 0; }\n\n/* Surfaces. */\n.panel, .card { border: 1px solid var(--ui-border); background-color: var(--ui-bg); }\n.panel-heading, .card-header { background-color: #f5f5f5; border-bottom: 1px solid var(--ui-border); color: var(--ui-fg); }\n.panel-footer, .card-footer { background-color: #f5f5f5; border-top: 1px solid var(--ui-border); }\n\n/* Alerts. */\n.alert-warning { background-color: var(--ui-warn-bg); border-color: var(--ui-warn-border); color: var(--ui-warn-fg); }\n.alert-success { background-color: var(--ui-ok-bg); border-color: var(--ui-ok-border); color: var(--ui-ok-fg); }\n.alert-danger, .alert-error { background-color: var(--ui-err-bg); border-color: var(--ui-err-border); color: var(--ui-err-fg); }\n.alert-info { background-color: #d9edf7; border-color: #bce8f1; color: #31708f; }\n\n/* Text. */\na { color: var(--ui-link); }\na:hover, a:focus { color: var(--ui-link-hover); }\n.text-muted, .help-block, small { color: var(--ui-muted); }\n.table > thead > tr > th { border-bottom: 1px solid var(--ui-border-strong); color: var(--ui-muted); }\n.table > tbody > tr > td { border-top: 1px solid var(--ui-border); }\n\n/* Bootstrap 5: remap its theme variables instead of chasing each component. */\n:root {\n  --bs-primary: #2EA836;\n  --bs-primary-rgb: 46, 168, 54;\n  --bs-link-color: #337ab7;\n  --bs-link-color-rgb: 51, 122, 183;\n  --bs-link-hover-color: #23527c;\n  --bs-link-hover-color-rgb: 35, 82, 124;\n  --bs-body-font-family: var(--ui-font);\n  --bs-body-color: #333;\n  --bs-border-color: #e5e5e5;\n  --bs-border-radius: 0;\n  --bs-border-radius-sm: 0;\n  --bs-border-radius-lg: 0;\n  --bs-border-radius-xl: 0;\n  --bs-border-radius-pill: 0;\n  --bs-focus-ring-color: rgba(102, 175, 233, .25);\n  --bs-accordion-active-bg: #f5f5f5;\n  --bs-accordion-active-color: #333;\n  --bs-accordion-btn-focus-box-shadow: none;\n  --bs-btn-focus-box-shadow: none;\n}\n\n/* Bootstrap 5 keeps component variables in component scope; they beat :root. */\n.accordion { --bs-accordion-active-bg: #f5f5f5; --bs-accordion-active-color: #333; --bs-accordion-btn-focus-box-shadow: none; }\n\n/* The only inset allowed: a left bar to mark the active item. */\n.list-group-item.active, .is-active { background-color: #f5f5f5; border-color: var(--ui-border-strong); color: var(--ui-fg); box-shadow: inset 3px 0 0 var(--ui-primary); }\n.label-primary { background-color: var(--ui-primary); }\n.badge { background-color: var(--ui-muted); }";
+  st.textContent = "/* house-ui — CNE flat style. Load AFTER bootstrap.css (v3 or v5). No !important. */\n\n@font-face {\n  font-family: 'Geist Pixel';\n  font-style: normal;\n  font-weight: 400;\n  font-display: swap;\n  src: url('https://cdn.jsdelivr.net/npm/@fontsource/geist-pixel/files/geist-pixel-latin-400-normal.woff2') format('woff2');\n}\n\n:root {\n  --ui-font: 'Geist Pixel', ui-monospace, monospace;\n  --ui-bg: #fff;\n  --ui-fg: #333;\n  --ui-muted: #706F6F;\n  --ui-border: #e5e5e5;\n  --ui-border-strong: #ddd;\n  --ui-border-input: #ccc;\n  --ui-header: #706F6F;\n  --ui-header-hover: #555454;\n  --ui-primary: #2EA836;\n  --ui-primary-hover: #317636;\n  --ui-danger: #C60C0E;\n  --ui-danger-hover: #701617;\n  --ui-link: #337ab7;\n  --ui-link-hover: #23527c;\n  --ui-focus: #66afe9;\n  --ui-warn-bg: #fcf8e3;\n  --ui-warn-border: #faebcc;\n  --ui-warn-fg: #8a6d3b;\n  --ui-ok-bg: #dff0d8;\n  --ui-ok-border: #d6e9c6;\n  --ui-ok-fg: #3c763d;\n  --ui-err-bg: #f2dede;\n  --ui-err-border: #ebccd1;\n  --ui-err-fg: #a94442;\n}\n\nbody { font-family: var(--ui-font); color: var(--ui-fg); background-color: var(--ui-bg); }\nh1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6,\nbutton, input, select, textarea, .form-control, .form-select, .btn,\n.table, .navbar, .navbar-brand, .navbar-nav > li > a, .dropdown-menu, .modal-title,\n.panel-title, .card-title, .list-group-item, .breadcrumb, .pagination, .pager, .badge, .label,\n.alert, .nav-tabs, .nav-pills, .popover, .tooltip { font-family: var(--ui-font); }\n\n/* Flat: no gradients. Loaded later, so equal specificity beats Bootstrap. */\n.btn, .btn-default, .btn-primary, .btn-success, .btn-info, .btn-warning, .btn-danger, .btn-link,\n.navbar, .navbar-default, .navbar-inverse, .navbar-brand, .navbar-nav > li > a,\n.progress, .progress-bar, .carousel-control, .accordion-button,\n.modal-header, .modal-footer, .dropdown-menu, .well, .alert,\n.alert-info, .alert-success, .alert-warning, .alert-danger, .alert-error,\n.panel-default > .panel-heading, .panel-primary > .panel-heading, .panel-success > .panel-heading,\n.panel-info > .panel-heading, .panel-warning > .panel-heading, .panel-danger > .panel-heading { background-image: none; }\n\n/* Square corners. */\n.btn, .btn-group .btn, .form-control, .form-select, .input-group-addon, .input-group-btn > .btn,\n.panel, .panel-heading, .panel-body, .panel-footer, .card, .card-header, .card-body, .card-footer,\n.accordion-item, .accordion-button, .alert, .modal-content, .modal-header, .modal-footer,\n.dropdown-menu, .well, .thumbnail, .nav-tabs > li > a, .nav-pills > li > a,\n.badge, .label, .popover, .tooltip-inner, .progress, .progress-bar, .breadcrumb,\n.pagination > li > a, .pagination > li > span, .pager li > a, .list-group-item:first-child, .list-group-item:last-child { border-radius: 0; }\n\n/* Flat depth. */\n.btn, .panel, .card, .alert, .modal-content, .well, .thumbnail, .popover, .dropdown-menu,\n.form-control, .form-select, .progress, .toast, .offcanvas, .accordion-button { box-shadow: none; }\n.btn:active, .btn.active, .btn:focus { box-shadow: none; }\n\n/* Header. */\n.navbar-brand, .navbar .nav-link { color: #fff; }\n.navbar-brand:hover, .navbar-brand:focus, .navbar .nav-link:hover, .navbar .nav-link:focus { color: #fff; }\n.navbar, .navbar-default, .navbar-inverse { background-color: var(--ui-header); border-color: var(--ui-header-hover); border-radius: 0; }\n.navbar-default .navbar-brand, .navbar-default .navbar-nav > li > a,\n.navbar-inverse .navbar-brand, .navbar-inverse .navbar-nav > li > a { color: #fff; }\n.navbar-default .navbar-nav > li > a:hover, .navbar-default .navbar-nav > li > a:focus,\n.navbar-inverse .navbar-nav > li > a:hover, .navbar-inverse .navbar-nav > li > a:focus { color: #fff; background-color: var(--ui-header-hover); }\n\n/* Buttons. */\n.btn-primary { background-color: var(--ui-primary); border-color: var(--ui-primary); color: #fff !important; }\n.btn-primary:hover, .btn-primary:focus, .btn-primary:active, .btn-primary.active,\n.btn-primary:disabled, .btn-primary.disabled, .open > .dropdown-toggle.btn-primary { background-color: var(--ui-primary-hover); border-color: var(--ui-primary-hover); color: #fff !important; }\n.btn-danger { background-color: var(--ui-primary); border-color: var(--ui-primary); color: #fff !important; }\n.btn-danger:hover, .btn-danger:focus, .btn-danger:active, .btn-danger.active,\n.btn-danger:disabled, .btn-danger.disabled, .open > .dropdown-toggle.btn-danger { background-color: var(--ui-primary-hover); border-color: var(--ui-primary-hover); color: #fff !important; }\n.btn-success, .btn-info, .btn-warning, .btn-secondary, .btn-dark { background-color: var(--ui-primary); border-color: var(--ui-primary); color: #fff !important; }\n.btn-success:hover, .btn-success:focus, .btn-success:active, .btn-success.active, .btn-success:disabled, .btn-success.disabled,\n.btn-info:hover, .btn-info:focus, .btn-info:active, .btn-info.active, .btn-info:disabled, .btn-info.disabled,\n.btn-warning:hover, .btn-warning:focus, .btn-warning:active, .btn-warning.active, .btn-warning:disabled, .btn-warning.disabled,\n.btn-secondary:hover, .btn-secondary:focus, .btn-secondary:active, .btn-secondary.active, .btn-secondary:disabled, .btn-secondary.disabled,\n.btn-dark:hover, .btn-dark:focus, .btn-dark:active, .btn-dark.active, .btn-dark:disabled, .btn-dark.disabled { background-color: var(--ui-primary-hover); border-color: var(--ui-primary-hover); color: #fff !important; }\n.btn-default { background-color: #fff; border-color: var(--ui-border-input); color: var(--ui-fg); }\n.btn-default:hover, .btn-default:focus, .btn-default:active, .btn-default.active { background-color: #f5f5f5; border-color: var(--ui-border-input); color: var(--ui-fg); }\n\n/* Forms. */\n.form-control, .form-select { border: 1px solid var(--ui-border-input); background-color: #fff; color: var(--ui-fg); }\n.form-control:focus, .form-select:focus { border-color: var(--ui-focus); box-shadow: 0 0 8px rgba(102, 175, 233, .6); outline: 0; }\n\n/* Surfaces. */\n.panel, .card { border: 1px solid var(--ui-border); background-color: var(--ui-bg); }\n.panel-heading, .card-header { background-color: #f5f5f5; border-bottom: 1px solid var(--ui-border); color: var(--ui-fg); }\n.panel-footer, .card-footer { background-color: #f5f5f5; border-top: 1px solid var(--ui-border); }\n\n/* Alerts. */\n.alert-warning { background-color: var(--ui-warn-bg); border-color: var(--ui-warn-border); color: var(--ui-warn-fg); }\n.alert-success { background-color: var(--ui-ok-bg); border-color: var(--ui-ok-border); color: var(--ui-ok-fg); }\n.alert-danger, .alert-error { background-color: var(--ui-err-bg); border-color: var(--ui-err-border); color: var(--ui-err-fg); }\n.alert-info { background-color: #d9edf7; border-color: #bce8f1; color: #31708f; }\n\n/* Text. */\na { color: var(--ui-link); }\na:hover, a:focus { color: var(--ui-link-hover); }\n.text-muted, .help-block, small { color: var(--ui-muted); }\n.table > thead > tr > th { border-bottom: 1px solid var(--ui-border-strong); color: var(--ui-muted); }\n.table > tbody > tr > td { border-top: 1px solid var(--ui-border); }\n\n/* Bootstrap 5: remap its theme variables instead of chasing each component. */\n:root {\n  --bs-primary: #2EA836;\n  --bs-primary-rgb: 46, 168, 54;\n  --bs-link-color: #337ab7;\n  --bs-link-color-rgb: 51, 122, 183;\n  --bs-link-hover-color: #23527c;\n  --bs-link-hover-color-rgb: 35, 82, 124;\n  --bs-body-font-family: var(--ui-font);\n  --bs-body-color: #333;\n  --bs-border-color: #e5e5e5;\n  --bs-border-radius: 0;\n  --bs-border-radius-sm: 0;\n  --bs-border-radius-lg: 0;\n  --bs-border-radius-xl: 0;\n  --bs-border-radius-pill: 0;\n  --bs-focus-ring-color: rgba(102, 175, 233, .25);\n  --bs-accordion-active-bg: #f5f5f5;\n  --bs-accordion-active-color: #333;\n  --bs-accordion-btn-focus-box-shadow: none;\n  --bs-btn-focus-box-shadow: none;\n}\n\n/* Bootstrap 5 keeps component variables in component scope; they beat :root. */\n.accordion { --bs-accordion-active-bg: #f5f5f5; --bs-accordion-active-color: #333; --bs-accordion-btn-focus-box-shadow: none; }\n\n/* The only inset allowed: a left bar to mark the active item. */\n.list-group-item.active, .is-active { background-color: #f5f5f5; border-color: var(--ui-border-strong); color: var(--ui-fg); box-shadow: inset 3px 0 0 var(--ui-primary); }\n.label-primary { background-color: var(--ui-primary); }\n.badge { background-color: var(--ui-muted); }";
   (document.head || document.documentElement).appendChild(st);
 })();
 
@@ -480,45 +480,62 @@
   var ET = globalThis.EasyTrac;
   if (ET.ui && ET.ui.tab) return;
 
+  var ICONOS = {
+    acs: 'fa-clipboard-check',
+    auditoria: 'fa-clock-rotate-left',
+    acuses: 'fa-file-arrow-down',
+    venta: 'fa-cart-shopping',
+    plantillas: 'fa-file-excel',
+    stoolkit: 'fa-calendar-days',
+    traspasos: 'fa-right-left',
+    'preciosCne': 'fa-tags',
+    'preciosCne-bulk': 'fa-money-bill-trend-up',
+    repetir: 'fa-rotate',
+    ajustes: 'fa-gear',
+  };
+  function iconoDe(id) { return ICONOS[id] || 'fa-circle-dot'; }
+
   var CSS =
-    /* Soft spring: overshoots ~5% and settles. One curve for everything that moves. */
-    ':root{--shub-spring:cubic-bezier(.34,1.4,.64,1);--shub-ease:cubic-bezier(.2,.8,.2,1);}' +
-    '#shub-root{position:fixed;top:0;right:0;bottom:0;width:var(--shub-w,470px);z-index:2147483000;display:flex;flex-direction:column;' +
-    'background:var(--ui-bg);border-left:1px solid var(--ui-muted);font:400 14px/1.43 var(--ui-font);color:var(--ui-fg);' +
-    'transition:width 260ms var(--shub-spring);}' +
+    ':root{--shub-spring:cubic-bezier(.2,.8,.2,1);--shub-ease:cubic-bezier(.2,.8,.2,1);--shub-rail:44px;}' +
+    '#shub-root{position:fixed;top:0;right:0;bottom:0;width:var(--shub-w,420px);z-index:2147483000;display:grid;' +
+    'grid-template-columns:var(--shub-rail) minmax(0,1fr);grid-template-rows:40px minmax(0,1fr);' +
+    'background:var(--ui-bg);border-left:1px solid var(--ui-border-strong);font:400 14px/1.43 var(--ui-font);color:var(--ui-fg);' +
+    'transition:width 200ms var(--shub-ease);}' +
     '#shub-root *{box-sizing:border-box;}' +
-    '#shub-head{background:var(--ui-header);color:#fff;padding:9px 12px;font-size:15px;display:flex;justify-content:space-between;' +
-    'align-items:center;user-select:none;min-height:42px;}' +
-    '#shub-head button{background:#fff;border:1px solid var(--ui-border-input);color:var(--ui-fg);width:28px;height:24px;' +
-    'cursor:pointer;border-radius:0;line-height:1;font:inherit;transition:transform 180ms var(--shub-spring);}' +
-    '#shub-head button:active{transform:scale(.88);}' +
-    '#shub-tabs{display:flex;flex-wrap:wrap;background:var(--ui-bg);border-bottom:1px solid var(--ui-border-strong);}' +
-    '.shub-tab{background:none;border:none;border-bottom:2px solid transparent;padding:8px 7px;cursor:pointer;' +
-    'color:var(--ui-muted);font:inherit;font-size:12px;text-transform:uppercase;letter-spacing:0;white-space:nowrap;' +
-    'transition:background 120ms linear,color 120ms linear,transform 140ms var(--shub-spring);}' +
-    '.shub-tab:hover{background:#f5f5f5;color:var(--ui-fg);}' +
-    '.shub-tab:active{transform:translateY(1px);}' +
-    '.shub-tab.on{background:#f5f5f5;color:var(--ui-fg);border-bottom-color:var(--ui-muted);}' +
-    '.shub-gear{margin-left:auto;background:none;border:none;padding:0 9px;cursor:pointer;color:var(--ui-muted);' +
-    'font:inherit;font-size:15px;line-height:1;}' +
-    '.shub-gear:hover,.shub-gear:focus-visible{color:var(--ui-fg);}' +
-    '.shub-gear[aria-pressed="true"]{color:var(--ui-primary);}' +
-    '#shub-panes{flex:1;min-height:0;overflow:auto;}' +
-    '.shub-pane{display:none;padding:10px 15px 10px 10px;}' +
-    '.shub-pane.on{display:block;animation:shub-in 200ms var(--shub-spring) both;}' +
-    '@keyframes shub-in{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}' +
-    '#shub-root button:not(#shub-min){transition:transform 140ms var(--shub-spring),background 120ms linear;}' +
-    '#shub-root button:not(#shub-min):active{transform:scale(.97);}' +
-    '#shub-root.shub-min{width:44px;cursor:pointer;}' +
+    '#shub-head{grid-column:2;grid-row:1;background:var(--ui-bg);color:var(--ui-fg);padding:8px 12px;font-size:14px;display:flex;' +
+    'justify-content:space-between;align-items:center;user-select:none;min-height:40px;border-bottom:1px solid var(--ui-border);}' +
+    '#shub-head button{background:none;border:1px solid var(--ui-border-input);color:var(--ui-muted);width:26px;height:22px;' +
+    'cursor:pointer;border-radius:0;line-height:1;font:inherit;font-size:12px;}' +
+    '#shub-head button:hover{color:var(--ui-fg);border-color:var(--ui-muted);}' +
+    '#shub-tabs{grid-column:1;grid-row:1 / span 2;display:flex;flex-direction:column;justify-content:space-evenly;align-items:center;' +
+    'gap:4px;padding:8px 0;background:var(--ui-bg);border-right:1px solid var(--ui-border);overflow:visible;min-height:0;}' +
+    '.shub-tab,.shub-gear{position:relative;flex:0 0 auto;width:34px;height:34px;padding:0;margin:0;display:flex;align-items:center;' +
+    'justify-content:center;background:none;border:1px solid transparent;border-radius:0;color:var(--ui-muted);font:inherit;' +
+    'font-size:15px;line-height:1;cursor:pointer;}' +
+    '.shub-tab i,.shub-gear i{pointer-events:none;}' +
+    '.shub-tab:hover,.shub-gear:hover{background:var(--ui-border);color:var(--ui-fg);}' +
+    '.shub-tab.on{color:var(--ui-fg);border-color:var(--ui-border-strong);box-shadow:inset 3px 0 0 var(--ui-primary);}' +
+    '.shub-tab:focus-visible,.shub-gear:focus-visible{outline:1px solid var(--ui-focus);outline-offset:-1px;}' +
+    '.shub-gear[aria-pressed="true"]{color:var(--ui-fg);}' +
+    '.shub-tab::after,.shub-gear::after{content:attr(data-tip);position:absolute;left:calc(100% + 10px);top:50%;' +
+    'transform:translateY(-50%);padding:5px 8px;background:var(--ui-fg);color:var(--ui-bg);font:400 13px/1.2 var(--ui-font);' +
+    'white-space:nowrap;border-radius:0;pointer-events:none;opacity:0;visibility:hidden;transition:opacity 120ms linear;z-index:20;}' +
+    '.shub-tab:hover::after,.shub-tab:focus-visible::after,.shub-gear:hover::after,.shub-gear:focus-visible::after{opacity:1;visibility:visible;}' +
+    '#shub-panes{grid-column:2;grid-row:2;min-height:0;overflow:auto;}' +
+    '.shub-pane{display:none;padding:12px 14px;}' +
+    '.shub-pane.on{display:block;animation:shub-in 140ms ease both;}' +
+    '@keyframes shub-in{from{opacity:0;}to{opacity:1;}}' +
+    '#shub-root button:not(#shub-min){transition:background 120ms linear,color 120ms linear,border-color 120ms linear;}' +
+    '#shub-root.shub-min{width:var(--shub-rail);grid-template-columns:var(--shub-rail);grid-template-rows:40px minmax(0,1fr);cursor:pointer;}' +
     '#shub-root.shub-min #shub-tabs,#shub-root.shub-min #shub-panes,#shub-root.shub-min #shub-head span{display:none;}' +
-    '#shub-root.shub-min #shub-head{justify-content:center;padding:9px 0;cursor:pointer;}' +
+    '#shub-root.shub-min #shub-head{grid-column:1;grid-row:1;justify-content:center;padding:0;cursor:pointer;border-bottom:0;}' +
     'body.shub-rail .content-wrapper,body.shub-rail .right-side,body.shub-rail .main-footer{margin-right:calc(44px + 10px);}' +
     'body.shub-rail .main-header .navbar{margin-right:calc(44px + 10px);display:flex;flex-wrap:nowrap;align-items:center;}' +
     'body.shub-rail .main-header .navbar-header,body.shub-rail .main-header .siretrac_header{float:none;flex:1 1 auto;min-width:0;' +
     'overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}' +
     'body.shub-rail .main-header .navbar-custom-menu,body.shub-rail .main-header .navbar-right{float:none;flex:0 0 auto;}' +
     'body .content-wrapper,body .right-side,body .main-footer,body .main-header .navbar{' +
-    'transition:margin-right 260ms var(--shub-spring);}' +
+    'transition:margin-right 200ms var(--shub-ease);}' +
     '@media (prefers-reduced-motion:reduce){#shub-root,.shub-pane.on,#shub-root button,.shub-tab,body .content-wrapper,' +
     'body .right-side,body .main-footer,body .main-header .navbar{transition:none;animation:none;}}' +
     /* jQuery UI sets its own z-index inline; only !important wins here. */
@@ -534,10 +551,21 @@
 
   var root = null, tabs = null, panes = null;
 
+  function cargarIconos() {
+    if (document.querySelector('link[href*="font-awesome"]')) return;
+    var link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css';
+    link.setAttribute('data-easytrac-fa', '1');
+    (document.head || document.documentElement).appendChild(link);
+  }
+
   function layout() {
     var min = root.classList.contains('shub-min');
     var on = root.querySelector('.shub-pane.on');
-    document.documentElement.style.setProperty('--shub-w', (min ? 44 : (on ? +on.getAttribute('data-w') : 470)) + 'px');
+    var ancho = on ? +on.getAttribute('data-w') : 420;
+    if (!isFinite(ancho) || ancho <= 0) ancho = 420;
+    document.documentElement.style.setProperty('--shub-w', (min ? 44 : ancho + 44) + 'px');
     document.body.classList[min ? 'add' : 'remove']('shub-rail');
     var btn = root.querySelector('#shub-min');
     btn.textContent = min ? '\u00AB' : '\u00BB';
@@ -549,7 +577,7 @@
     for (var i = 0; i < els.length; i++) {
       els[i].classList[els[i].getAttribute('data-id') === tid ? 'add' : 'remove']('on');
     }
-    if (guardar) { try { localStorage.setItem('shub_tab', tid); } catch (e) {} }
+    if (guardar) ET.store.set('shub_tab', tid);
     var g = root.querySelector('.shub-gear');
     if (g) g.setAttribute('aria-pressed', String(!!gearTarget && gearTarget === tid));
     layout();
@@ -557,6 +585,7 @@
 
   function crear() {
     style();
+    cargarIconos();
     root = document.createElement('div');
     root.id = 'shub-root';
     root.innerHTML =
@@ -566,7 +595,7 @@
     document.body.appendChild(root);
     tabs = root.querySelector('#shub-tabs');
     panes = root.querySelector('#shub-panes');
-    try { if (localStorage.getItem('shub_min') === '1') root.classList.add('shub-min'); } catch (e) {}
+    if (ET.store.get('shub_min', '') === '1') root.classList.add('shub-min');
 
     function toggle() {
       var min = root.classList.toggle('shub-min');
@@ -574,7 +603,7 @@
         var first = root.querySelector('.shub-tab');
         if (first) { activar(first.getAttribute('data-id'), false); return; }
       }
-      try { localStorage.setItem('shub_min', min ? '1' : '0'); } catch (e) {}
+      ET.store.set('shub_min', min ? '1' : '0');
       layout();
     }
     root.querySelector('#shub-min').addEventListener('click', function (e) {
@@ -603,9 +632,11 @@
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'shub-tab';
-    btn.textContent = titulo;
+    btn.innerHTML = '<i class="fa-solid ' + iconoDe(id) + '" aria-hidden="true"></i>';
     btn.setAttribute('data-id', id);
     btn.setAttribute('data-o', o);
+    btn.setAttribute('data-tip', titulo);
+    btn.setAttribute('aria-label', titulo);
     btn.addEventListener('click', function () { activar(id, true); });
 
     function insertar(cont, el) {
@@ -621,8 +652,7 @@
     insertar(tabs, btn);
     insertar(panes, pane);
 
-    var guardada = '';
-    try { guardada = localStorage.getItem('shub_tab') || ''; } catch (e) {}
+    var guardada = ET.store.get('shub_tab', '') || '';
     if (!root.querySelector('.shub-pane.on') || guardada === id) activar(id, false);
     else layout();
     return pane;
@@ -652,11 +682,11 @@
       b = document.createElement('button');
       b.type = 'button';
       b.className = 'shub-gear';
-      b.textContent = '\u2699';
+      b.innerHTML = '<i class="fa-solid ' + iconoDe(gearTarget) + '" aria-hidden="true"></i>';
       tabs.appendChild(b);
     }
-    b.title = titulo || 'Ajustes';
     b.setAttribute('aria-label', titulo || 'Ajustes');
+    b.setAttribute('data-tip', titulo || 'Ajustes');
     b.onclick = function () {
       if (b.getAttribute('aria-pressed') === 'true' && alPulsar) { alPulsar(true); return; }
       if (alPulsar) alPulsar();
@@ -1568,6 +1598,67 @@
       if (ET.ui.engrane) ET.ui.engrane('Ajustes', abrir, 'ajustes');
     });
   }
+})();
+
+/* ---- src/15-ui-calm.js ---- */
+/* EasyTrac CALM UI: one last, shared layer over each feature's legacy styles.
+   Keeps the whole sidebar readable, flat and quiet without touching feature logic. */
+(function () {
+  'use strict';
+  var ET = globalThis.EasyTrac;
+  if (typeof document === 'undefined' || !ET || !ET.ui || !ET.ui.style) return;
+
+  var CSS =
+    /* Traspasos: readable type, no tiny uppercase labels, quieter buttons. */
+    '#shub-root .st-kicker{font:400 12px/1.4 var(--ui-font);letter-spacing:0;text-transform:none;}' +
+    '#shub-root .st-sub{font:400 12px/1.4 var(--ui-font);opacity:1;color:var(--ui-muted);}' +
+    '#shub-root .st-hero h2,#shub-root .st-section-head h2{font:400 20px/1.25 var(--ui-font);letter-spacing:0;}' +
+    '#shub-root .st-hero p,#shub-root .st-help,#shub-root .st-note{font:400 13px/1.5 var(--ui-font);color:var(--ui-muted);}' +
+    '#shub-root .st-pill{font:400 12px/1.2 var(--ui-font);letter-spacing:0;text-transform:none;padding:4px 7px;border-color:var(--ui-border-input);background:var(--ui-bg);color:var(--ui-muted);}' +
+    '#shub-root .st-field{font:400 12px/1.4 var(--ui-font);letter-spacing:0;text-transform:none;color:var(--ui-muted);}' +
+    '#shub-root .st-field input,#shub-root .st-field select,#shub-root .st-field textarea{font:400 13px/1.45 var(--ui-font);border-color:var(--ui-border-input);color:var(--ui-fg);background:var(--ui-bg);}' +
+    '#shub-root .st-actions button,#shub-root .st-row button,#shub-root .st-inline-actions button{font:400 13px/1 var(--ui-font);padding:7px 11px;background:var(--ui-bg);border-color:var(--ui-border-input);color:var(--ui-fg);}' +
+    '#shub-root .st-actions button:hover:not(:disabled),#shub-root .st-row button:hover:not(:disabled),#shub-root .st-inline-actions button:hover:not(:disabled){background:var(--ui-border);}' +
+    '#shub-root .st-big{padding:9px 14px;font-size:13px;}' +
+    '#shub-root .st-primary{background:var(--ui-primary);border-color:var(--ui-primary);color:#fff !important;text-shadow:none;}' +
+    '#shub-root .st-primary:hover:not(:disabled){background:var(--ui-primary-hover);}' +
+    '#shub-root .st-danger{background:var(--ui-bg);border-color:var(--ui-danger);color:var(--ui-danger);text-shadow:none;}' +
+    '#shub-root .st-danger:hover:not(:disabled){background:var(--ui-err-bg);}' +
+    '#shub-root .st-tabs button{font-size:13px;color:var(--ui-muted);padding:9px 10px;}' +
+    '#shub-root .st-tabs button.is-active{color:var(--ui-fg);border-bottom-color:var(--ui-fg);}' +
+    '#shub-root .st-table-wrap th{font:400 12px/1.3 var(--ui-font);letter-spacing:0;text-transform:none;color:var(--ui-muted);}' +
+    '#shub-root .st-table-wrap td{font:400 13px/1.45 var(--ui-font);}' +
+    '#shub-root .st-wire-head strong{font:400 12px/1.3 var(--ui-font);letter-spacing:0;text-transform:none;color:var(--ui-muted);}' +
+    '#shub-root .st-wire-sub,#shub-root .st-wire-label small{font:400 12px/1.4 var(--ui-font);color:var(--ui-muted);}' +
+    '#shub-root .st-wire-label{font:400 13px/1.4 var(--ui-font);}' +
+    '#shub-root .st-log,#shub-root .st-pre{font:400 12px/1.55 var(--ui-font);background:var(--ui-border);color:var(--ui-fg);}' +
+    '#shub-root .st-details summary{font:400 13px/1.4 var(--ui-font);letter-spacing:0;text-transform:none;}' +
+    '#shub-root .st-badge{font:400 12px/20px var(--ui-font);}' +
+    '#shub-root .st-warn{font:400 13px/1.5 var(--ui-font);}' +
+    '#shub-root .st-map-name,#shub-root .st-summary-line,#shub-root .st-group{font:400 13px/1.4 var(--ui-font);}' +
+    '#shub-root .st-card{padding:12px;border-color:var(--ui-border);}' +
+    /* Acuses: 10px text and 24px rows were too dense to read comfortably. */
+    '#shub-root #sa-panel{font:400 13px/1.43 var(--ui-font);}' +
+    '#shub-root #sa-panel .sa-lb{font-size:12px;line-height:28px;}' +
+    '#shub-root #sa-panel .sa-f,#shub-root #sa-panel .sa-bus{height:28px;padding:0 7px;font:400 13px/1.4 var(--ui-font);border-color:var(--ui-border-input);color:var(--ui-fg);}' +
+    '#shub-root #sa-panel .sa-btn{height:30px;padding:0 6px;font:400 13px/1 var(--ui-font);border-color:var(--ui-border-input);color:var(--ui-fg);}' +
+    '#shub-root #sa-panel .sa-btn:hover{background:var(--ui-border);}' +
+    '#shub-root #sa-panel .sa-btn.go{background:var(--ui-primary);border-color:var(--ui-primary);color:#fff !important;}' +
+    '#shub-root #sa-panel .sa-btn.go:hover{background:var(--ui-primary-hover);border-color:var(--ui-primary-hover);}' +
+    '#shub-root #sa-panel .sa-cuenta,#shub-root #sa-panel .sa-st,#shub-root #sa-panel .sa-plabel{font-size:12px;}' +
+    '#shub-root #sa-panel .sa-i{height:28px;line-height:27px;font:400 13px/27px var(--ui-font);}' +
+    '#shub-root #sa-panel .sa-grupo{padding:7px 6px 3px;font-size:12px;line-height:1.4;text-transform:none;letter-spacing:0;}' +
+    '#shub-root #sa-panel .sa-avisos{font-size:12px;line-height:1.4;}' +
+    '#shub-root #sa-prev{font:400 13px/1.4 var(--ui-font);}' +
+    '#shub-root #sa-prev-bar strong{font:400 12px/1.3 var(--ui-font);text-transform:none;letter-spacing:0;}' +
+    '#shub-root #sa-prev-bar span{font-size:12px;}' +
+    '#shub-root #sa-prev-bar button{font:400 12px/22px var(--ui-font);}' +
+    /* Ajustes: section labels readable and not shouting. */
+    '#shub-root #etcfg-pane h3{font-size:13px;text-transform:none;letter-spacing:0;color:var(--ui-muted);}' +
+    '#shub-root #etcfg-pane .etcfg-card-campo{font-size:13px;}' +
+    '#shub-root #etcfg-pane .etcfg-tabla .etcfg-boton,#shub-root #etcfg-pane .etcfg-card-pie .etcfg-boton{font-size:13px;}';
+
+  ET.ui.style(CSS);
 })();
 
 /* ---- src/20-acs.js ---- */
@@ -7783,6 +7874,391 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
   }
 
   if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
+    else iniciar();
+  }
+})();
+
+/* ---- src/66-compras.js ---- */
+/* EasyTrac compras: estado de las solicitudes de compra.
+   Lee GetRegistrosCompras, agrupa por estado, exporta CSV/TSV para Excel y
+   graba las peticiones de las acciones (recibir, despachar, cerrar, factura)
+   para poder conectarlas después sin adivinar endpoints. */
+(function () {
+  'use strict';
+  var ET = globalThis.EasyTrac;
+  var W = (typeof unsafeWindow !== 'undefined') ? unsafeWindow : (typeof window !== 'undefined' ? window : globalThis);
+
+  var URL_LISTA = '/GasLP/Compras/GetRegistrosCompras';
+  var CLAVE_GRABAR = 'compras_grabar';
+  var CLAVE_CAPTURAS = 'compras_capturas';
+  var MAX_CAPTURAS = 40;
+  var ARCHIVO = 'siretrac-compras-estado.csv';
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function norm(s) {
+    return String(s == null ? '' : s).normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  }
+
+  function num(v) {
+    var n = parseFloat(String(v == null ? '' : v).replace(/,/g, ''));
+    return isFinite(n) ? n : 0;
+  }
+
+  function dos(n) { return String(n).padStart(2, '0'); }
+
+  function ahora() {
+    var d = new Date();
+    return dos(d.getHours()) + ':' + dos(d.getMinutes());
+  }
+
+  /* El folio LP/14432/2026/00160 trae el permiso del comprador en los dos primeros tramos. */
+  function permisoDe(registro) {
+    return String(registro || '').split('/').slice(0, 2).join('/');
+  }
+
+  function esTransito(r) {
+    if (norm(r.estatus).indexOf('transit') !== -1) return true;
+    /* Mismo criterio que ACS: idEstatus 4 = en tránsito. */
+    return Number(r.idEstatus) === 4 || Number(r.transito) > 0 || Number(r.idEntregaTransito) > 0;
+  }
+
+  function fila(r) {
+    return {
+      id: r.idCompra,
+      registro: String(r.codigoRegistro || ''),
+      permiso: permisoDe(r.codigoRegistro),
+      fechaCompra: String(r.fechaCompra || ''),
+      fechaRegistro: String(r.fechaRegistro || ''),
+      vendedor: String(r.razonSocial_Vendedor || ''),
+      permisoVendedor: String(r.permiso_Vendedor || ''),
+      solicitado: num(r.volumen_Solicitado),
+      entregado: num(r.volumen_Entregado),
+      precio: num(r.precioAcordado),
+      estado: String(r.estatus || ''),
+      idEstatus: Number(r.idEstatus),
+      parcial: String(r.entregaParcial || ''),
+      transito: esTransito(r)
+    };
+  }
+
+  function normalizar(datos) {
+    return (Array.isArray(datos) ? datos : [])
+      .map(fila)
+      .filter(function (f) { return !!f.registro; });
+  }
+
+  function grupos(filas) {
+    var cuenta = Object.create(null), orden = [];
+    (filas || []).forEach(function (f) {
+      var k = f.estado || '(sin estado)';
+      if (!(k in cuenta)) { cuenta[k] = 0; orden.push(k); }
+      cuenta[k] += 1;
+    });
+    return orden.map(function (k) { return { estado: k, total: cuenta[k] }; });
+  }
+
+  function filtrar(filas, f) {
+    var lista = Array.isArray(filas) ? filas : [];
+    if (f === 'aceptadas') {
+      return lista.filter(function (x) { return norm(x.estado).indexOf('acept') !== -1; });
+    }
+    if (f === 'transito') {
+      return lista.filter(function (x) { return x.transito; });
+    }
+    if (f === 'solicitadas') {
+      return lista.filter(function (x) { return norm(x.estado).indexOf('solicit') !== -1; });
+    }
+    return lista;
+  }
+
+  function csvCell(v) {
+    var t = String(v == null ? '' : v);
+    return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  }
+
+  var COLUMNAS = ['registro', 'permiso', 'fechaCompra', 'fechaRegistro', 'vendedor', 'permisoVendedor',
+    'volumenSolicitado', 'volumenEntregado', 'precioAcordado', 'estado', 'idEstatus', 'entregaParcial', 'transito'];
+
+  function aCSV(filas) {
+    var lineas = [COLUMNAS.join(',')];
+    (filas || []).forEach(function (f) {
+      lineas.push([
+        f.registro, f.permiso, f.fechaCompra, f.fechaRegistro, f.vendedor, f.permisoVendedor,
+        f.solicitado, f.entregado, f.precio, f.estado, f.idEstatus, f.parcial, f.transito ? 1 : 0
+      ].map(csvCell).join(','));
+    });
+    return lineas.join('\r\n');
+  }
+
+  function aTSV(filas) {
+    return [COLUMNAS.join('\t')].concat((filas || []).map(function (f) {
+      return [f.registro, f.permiso, f.fechaCompra, f.fechaRegistro, f.vendedor, f.permisoVendedor,
+        f.solicitado, f.entregado, f.precio, f.estado, f.idEstatus, f.parcial, f.transito ? 1 : 0].join('\t');
+    })).join('\n');
+  }
+
+  /* ---------- grabador: aprende los endpoints de las acciones ---------- */
+
+  function grabando() {
+    try { return !!ET.store.get(CLAVE_GRABAR, false); } catch (e) { return false; }
+  }
+
+  function capturar(url, cuerpo, status, respuesta) {
+    if (!grabando()) return;
+    var u = String(url || '');
+    if (u.indexOf('/GasLP/Compras/') === -1) return;
+    if (u.indexOf('GetRegistrosCompras') !== -1) return;
+    var lista = [];
+    try { lista = ET.store.get(CLAVE_CAPTURAS, []) || []; } catch (e) { lista = []; }
+    var cuerpoTxt = String(cuerpo == null ? '' : cuerpo).slice(0, 400);
+    var nueva = {
+      t: ahora(),
+      url: u,
+      cuerpo: cuerpoTxt,
+      status: Number(status) || 0,
+      respuesta: String(respuesta == null ? '' : respuesta).replace(/\s+/g, ' ').slice(0, 300)
+    };
+    lista = lista.filter(function (x) { return !(x.url === nueva.url && x.cuerpo === nueva.cuerpo); });
+    lista.unshift(nueva);
+    try { ET.store.set(CLAVE_CAPTURAS, lista.slice(0, MAX_CAPTURAS)); } catch (e) {}
+    pintarCapturas();
+  }
+
+  function leerCuerpo(cuerpo) {
+    try {
+      if (typeof cuerpo === 'string') return cuerpo;
+      if (cuerpo && typeof URLSearchParams === 'function' && cuerpo instanceof URLSearchParams) return cuerpo.toString();
+      return '';
+    } catch (e) { return ''; }
+  }
+
+  function parchearRed() {
+    if (W.__etComprasRed) return;
+    W.__etComprasRed = true;
+    if (typeof W.fetch === 'function') {
+      var f = W.fetch;
+      W.fetch = function () {
+        var args = arguments;
+        var p = f.apply(this, args);
+        try {
+          var u = args[0];
+          var url = typeof u === 'string' ? u : (u && u.url) || '';
+          if (grabando() && String(url).indexOf('/GasLP/Compras/') !== -1) {
+            var cuerpo = args[1] && args[1].body;
+            p.then(function (r) {
+              r.clone().text().then(function (t) { capturar(url, leerCuerpo(cuerpo), r.status, t); }).catch(function () {});
+            }).catch(function () {});
+          }
+        } catch (e) {}
+        return p;
+      };
+    }
+    var X = W.XMLHttpRequest;
+    if (X && X.prototype) {
+      var open = X.prototype.open, send = X.prototype.send;
+      X.prototype.open = function (m, u) { this.__etUrl = u; return open.apply(this, arguments); };
+      X.prototype.send = function (cuerpo) {
+        var xhr = this;
+        if (grabando() && String(xhr.__etUrl || '').indexOf('/GasLP/Compras/') !== -1) {
+          xhr.addEventListener('load', function () {
+            capturar(xhr.__etUrl, leerCuerpo(cuerpo), xhr.status, xhr.responseText);
+          });
+        }
+        return send.apply(this, arguments);
+      };
+    }
+  }
+
+  /* ---------- panel ---------- */
+
+  var estado = { filas: [], filtro: 'todas', cargando: false, error: '', visto: '' };
+
+  function decir(t, err) {
+    var m = document.getElementById('cp-msg');
+    if (!m) return;
+    m.textContent = t;
+    m.style.color = err ? 'var(--ui-danger,#C60C0E)' : 'var(--ui-muted,#706F6F)';
+  }
+
+  function pintarResumen() {
+    var box = document.getElementById('cp-resumen');
+    if (!box) return;
+    var g = grupos(estado.filas);
+    var partes = g.map(function (x) { return esc(x.estado) + ' ' + x.total; });
+    var permiso = estado.filas.length ? estado.filas[0].permiso : '';
+    box.textContent = (permiso ? permiso + ' · ' : '') + estado.filas.length + ' registro(s)' +
+      (partes.length ? ' — ' + partes.join(' · ') : '') +
+      (estado.visto ? ' · ' + estado.visto : '');
+  }
+
+  function pintarTabla() {
+    var box = document.getElementById('cp-tabla');
+    if (!box) return;
+    var filas = filtrar(estado.filas, estado.filtro);
+    if (!filas.length) {
+      box.innerHTML = '<div style="font-size:12px;color:var(--ui-muted,#706F6F)">Sin registros con este filtro.</div>';
+      return;
+    }
+    var html = '<table style="width:100%;border-collapse:collapse;font-size:11px;line-height:1.35">' +
+      '<thead><tr>' +
+      '<th style="text-align:left;border-bottom:1px solid var(--ui-border,#ccc)">Registro</th>' +
+      '<th style="text-align:left;border-bottom:1px solid var(--ui-border,#ccc)">Compra</th>' +
+      '<th style="text-align:left;border-bottom:1px solid var(--ui-border,#ccc)">Vendedor</th>' +
+      '<th style="text-align:right;border-bottom:1px solid var(--ui-border,#ccc)">Sol.</th>' +
+      '<th style="text-align:right;border-bottom:1px solid var(--ui-border,#ccc)">Ent.</th>' +
+      '<th style="text-align:right;border-bottom:1px solid var(--ui-border,#ccc)">$</th>' +
+      '<th style="text-align:left;border-bottom:1px solid var(--ui-border,#ccc)">Estado</th>' +
+      '</tr></thead><tbody>';
+    filas.forEach(function (f) {
+      html += '<tr>' +
+        '<td style="border-bottom:1px solid var(--ui-border,#eee);white-space:nowrap">' + esc(f.registro) + '</td>' +
+        '<td style="border-bottom:1px solid var(--ui-border,#eee);white-space:nowrap">' + esc(f.fechaCompra) + '</td>' +
+        '<td style="border-bottom:1px solid var(--ui-border,#eee);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(f.vendedor) + '">' + esc(f.vendedor) + '</td>' +
+        '<td style="border-bottom:1px solid var(--ui-border,#eee);text-align:right">' + f.solicitado.toFixed(2) + '</td>' +
+        '<td style="border-bottom:1px solid var(--ui-border,#eee);text-align:right">' + f.entregado.toFixed(2) + '</td>' +
+        '<td style="border-bottom:1px solid var(--ui-border,#eee);text-align:right">' + f.precio.toFixed(2) + '</td>' +
+        '<td style="border-bottom:1px solid var(--ui-border,#eee);white-space:nowrap"><b>' + esc(f.estado) + '</b>' +
+        (f.transito ? ' <span style="font-size:10px">tránsito</span>' : '') + '</td>' +
+        '</tr>';
+    });
+    box.innerHTML = html + '</tbody></table>';
+  }
+
+  function pintarFiltros() {
+    var botones = document.querySelectorAll('#cp-filtros [data-filtro]');
+    for (var i = 0; i < botones.length; i++) {
+      var on = botones[i].getAttribute('data-filtro') === estado.filtro;
+      botones[i].style.background = on ? 'var(--ui-fg,#333)' : 'transparent';
+      botones[i].style.color = on ? 'var(--ui-bg,#fff)' : 'var(--ui-fg,#333)';
+    }
+  }
+
+  function pintarCapturas() {
+    var box = document.getElementById('cp-capturas');
+    if (!box) return;
+    var lista = [];
+    try { lista = ET.store.get(CLAVE_CAPTURAS, []) || []; } catch (e) {}
+    box.value = lista.map(function (x) {
+      return x.t + ' ' + x.status + ' POST ' + x.url + '\n  ' + x.cuerpo +
+        (x.respuesta ? '\n  -> ' + x.respuesta : '');
+    }).join('\n\n');
+  }
+
+  function cargar() {
+    if (estado.cargando) return;
+    if (!ET.core || !ET.core.http) { decir('Sin acceso HTTP de EasyTrac.', true); return; }
+    estado.cargando = true;
+    decir('Leyendo registros…', false);
+    Promise.resolve().then(function () {
+      /* Mismo POST que la página de SIRETRAC: /GasLP/Compras/GetRegistrosCompras con idEstatus=-2. */
+      return ET.core.http.datosDe(URL_LISTA);
+    }).then(function (datos) {
+      estado.filas = normalizar(datos);
+      estado.error = '';
+      estado.visto = ahora();
+      decir(estado.filas.length + ' registro(s) leídos.', false);
+      pintarResumen(); pintarTabla(); pintarFiltros();
+    }).catch(function (e) {
+      estado.error = e && e.message ? e.message : 'error';
+      decir('No pude leer los registros: ' + estado.error, true);
+    }).then(function () {
+      estado.cargando = false;
+    });
+  }
+
+  function descargar(nombre, texto, tipo) {
+    try {
+      var blob = new Blob(['\ufeff' + texto], { type: tipo });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = nombre;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    } catch (e) { decir('No pude descargar el archivo.', true); }
+  }
+
+  function copiar(texto) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(texto).then(function () { decir('Copiado.', false); },
+          function () { decir('No pude copiar; usa Exportar CSV.', true); });
+        return;
+      }
+    } catch (e) {}
+    decir('No pude copiar; usa Exportar CSV.', true);
+  }
+
+  function montar() {
+    var panel = ET.ui.tab('compras', 'Compras: estado', 63, 820);
+    if (document.getElementById('cp-cargar')) return;
+    panel.innerHTML =
+      '<div style="display:flex;gap:6px;align-items:center;margin:0 0 6px">' +
+      '<button id="cp-cargar" type="button" style="border:0;background:var(--ui-fg,#333);color:var(--ui-bg,#fff);padding:6px 12px;font:inherit;cursor:pointer">Actualizar</button>' +
+      '<button id="cp-csv" type="button" style="border:1px solid var(--ui-border-input,#ccc);background:none;color:inherit;padding:6px 10px;font:inherit;cursor:pointer">Exportar CSV</button>' +
+      '<button id="cp-tsv" type="button" style="border:1px solid var(--ui-border-input,#ccc);background:none;color:inherit;padding:6px 10px;font:inherit;cursor:pointer">Copiar para Excel</button>' +
+      '<label style="margin-left:auto;font-size:12px;display:flex;gap:4px;align-items:center"><input id="cp-grabar" type="checkbox"> Grabar acciones</label>' +
+      '</div>' +
+      '<div id="cp-resumen" style="font-size:12px;color:var(--ui-muted,#706F6F);padding:0 0 6px"></div>' +
+      '<div id="cp-filtros" style="display:flex;gap:4px;margin:0 0 6px">' +
+      ['todas|Todas', 'aceptadas|Aceptadas', 'transito|En tránsito', 'solicitadas|Solicitadas'].map(function (p) {
+        var v = p.split('|');
+        return '<button type="button" data-filtro="' + v[0] + '" style="border:1px solid var(--ui-border-input,#ccc);background:none;color:inherit;padding:4px 8px;font:inherit;font-size:12px;cursor:pointer">' + v[1] + '</button>';
+      }).join('') +
+      '</div>' +
+      '<div id="cp-tabla" style="max-height:52vh;overflow:auto"></div>' +
+      '<div id="cp-msg" style="font-size:12px;color:var(--ui-muted,#706F6F);padding:4px 0"></div>' +
+      '<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px">Peticiones capturadas</summary>' +
+      '<textarea id="cp-capturas" readonly style="width:100%;height:140px;font:11px/1.4 monospace;margin-top:4px"></textarea></details>';
+
+    document.getElementById('cp-cargar').addEventListener('click', cargar);
+    document.getElementById('cp-csv').addEventListener('click', function () {
+      var filas = filtrar(estado.filas, estado.filtro);
+      if (!filas.length) { decir('Nada que exportar.', true); return; }
+      descargar(ARCHIVO, aCSV(filas), 'text/csv;charset=utf-8');
+      decir(filas.length + ' fila(s) exportadas a ' + ARCHIVO + '.', false);
+    });
+    document.getElementById('cp-tsv').addEventListener('click', function () {
+      var filas = filtrar(estado.filas, estado.filtro);
+      if (!filas.length) { decir('Nada que copiar.', true); return; }
+      copiar(aTSV(filas));
+    });
+    var chk = document.getElementById('cp-grabar');
+    chk.checked = grabando();
+    chk.addEventListener('change', function () {
+      try { ET.store.set(CLAVE_GRABAR, !!chk.checked); } catch (e) {}
+      decir(chk.checked ? 'Grabando: haz la acción una vez en la página.' : 'Grabador apagado.', false);
+    });
+    document.getElementById('cp-filtros').addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-filtro]') : null;
+      if (!b) return;
+      estado.filtro = b.getAttribute('data-filtro');
+      pintarTabla(); pintarFiltros();
+    });
+    pintarResumen(); pintarTabla(); pintarFiltros(); pintarCapturas();
+    cargar();
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+      normalizar: normalizar, filtrar: filtrar, grupos: grupos,
+      aCSV: aCSV, aTSV: aTSV, csvCell: csvCell, esTransito: esTransito,
+      permisoDe: permisoDe, num: num
+    };
+  }
+
+  if (typeof document !== 'undefined') {
+    var iniciar = function () {
+      if (!/\/GasLP\/Compras\//i.test(location.href)) return;
+      parchearRed();
+      montar();
+    };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
     else iniciar();
   }

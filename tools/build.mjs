@@ -22,12 +22,14 @@ const MODULES = [
   '12-ui-notice.js',
   '13-ui-grid.js',
   '14-ui-config.js',
+  '15-ui-calm.js',
   '20-acs.js',
   '30-acuses.js',
   '40-venta.js',
   '50-fecha.js',
   '60-precios-cne.js',
   '65-compra.js',
+  '66-compras.js',
   '70-traspasos.js',
 ];
 

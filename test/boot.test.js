@@ -163,8 +163,8 @@ test('el standalone instalable arranca igual que los módulos', async () => {
 test('el loader apunta a un módulo por archivo y no pide grants', () => {
   const head = readFileSync(new URL('../EasyTrac.user.js', import.meta.url), 'utf8');
   const requires = head.split('\n').filter((l) => l.startsWith('// @require'));
-  expect(requires.length).toBe(22); /* 4 librerías + 18 módulos */
-  expect(requires.filter((l) => l.includes('/src/')).length).toBe(18);
+  expect(requires.length).toBe(24); /* 4 librerías + 20 módulos */
+  expect(requires.filter((l) => l.includes('/src/')).length).toBe(20);
   expect(head).toContain('// @grant        GM_xmlhttpRequest');
   expect(head).toContain('@connect      www.gob.mx');
   expect(head).toContain('@match        https://siretrac.cne.gob.mx/*');
