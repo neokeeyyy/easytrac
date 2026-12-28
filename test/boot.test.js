@@ -115,11 +115,12 @@ test('las listas con permiso se agrupan en árbol colapsable y editan en ventana
   expect(nodo.querySelectorAll('form.et-fields').length).toBe(2);
 });
 
-test('el selector de permisos del menú cambia sin salir de la página', async () => {
+test('el selector de permisos se superpone al header sin romperlo', async () => {
   const menu = '<ul><li class="tasks-menu">' +
     '<a href="#"><span class="hidden-xss">&nbsp;MIGUEL ANGEL OBREGON RIVERA</span></a>' +
     '<a href="#"><span class="hidden-xss">&nbsp;LP/14432/DIST/PLA/2016</span></a>' +
     '<a href="#"><span class="hidden-xss">&nbsp;GAS DE OJUELOS SA DE CV</span></a>' +
+    '<a href="/OrdenDePedido/Permisos">Cambiar permiso</a>' +
     '</li></ul>';
   const tabla = '<table id="example"><thead><tr><th>#</th><th>Permiso</th><th>Razón Social</th><th>Materia</th><th>Actividad</th></tr></thead><tbody>' +
     '<tr><td>1</td><td>LP/14432/DIST/PLA/2016</td><td>GAS DE OJUELOS SA DE CV</td><td>LP</td><td>Distribución</td><td><a href="/OrdenDePedido/SeleccionarPermiso?idPermiso=111">x</a></td></tr>' +
@@ -130,13 +131,18 @@ test('el selector de permisos del menú cambia sin salir de la página', async (
     w.fetch = (url) => { llamadas.push(String(url)); return new Promise(() => {}); };
   });
   const doc = win.document;
-  const det = doc.querySelector('.tasks-menu #et-perm-switch');
-  expect(det).toBeTruthy();
-  expect(det.querySelector('summary').textContent).toContain('LP/14432/DIST/PLA/2016');
-  det.open = true;
-  det.dispatchEvent(new win.Event('toggle'));
+  const trigger = doc.querySelector('.tasks-menu #et-perm-trigger');
+  expect(trigger).toBeTruthy();
+  expect(trigger.textContent).toContain('Cambiar permiso');
+  expect(doc.querySelector('.tasks-menu .et-perm-switch')).toBeFalsy();
+  trigger.click();
   await new Promise((r) => setTimeout(r, 20));
-  const items = det.querySelectorAll('.et-perm-item');
+  const panel = doc.querySelector('body > #et-perm-panel');
+  expect(panel).toBeTruthy();
+  expect(panel.closest('.tasks-menu')).toBeFalsy();
+  expect(doc.querySelector('.tasks-menu').children.length).toBe(4);
+  expect(doc.getElementById('et-perm-css').textContent).toContain('.et-perm-panel{position:fixed');
+  const items = panel.querySelectorAll('.et-perm-item');
   expect(items.length).toBe(2);
   expect(items[0].classList.contains('on')).toBe(true);
   items[1].click();
