@@ -275,6 +275,21 @@ test('planEs programa vehículo y reemplaza el programado distinto', () => {
   assert.equal(distinto.cuenta.reemplazar, 1);
 });
 
+test('planEs ignora el recipiente con precio 0 sin pendientes: solo programa litro', () => {
+  const fmt = { aplicaTxt: '28/12/2026', aplicaUS: '2026-12-28', hora: '12:22', registro: '2026-12-28 11:19:32' };
+  const plan = planEs({
+    registroPrecioVigenteVehiculo: { idPrecio: 16252807, precio: '11.93' },
+    listaPreciosXaplicarVehiculo: [],
+    registroPrecioVigenteRecipiente: { idPrecio: 999, precio: '0.00' },
+    listaPreciosXaplicarRecipiente: []
+  }, { id: 2846, nombre: 'LP/16140/EXP/ES/2016' }, fmt, { vehiculo: 12.01, recipiente: 22.25 });
+  assert.equal(plan.items.length, 1);
+  assert.equal(plan.items[0].vehiculo, true);
+  assert.equal(plan.items[0].precioNuevo, '12.01');
+  assert.equal(plan.filas.length, 1);
+  assert.equal(plan.filas[0].municipio, 'Vehículo');
+});
+
 test('tipoPermiso detecta Gas LP de planta y estación', () => {
   assert.equal(tipoPermiso({ nombre: 'LP/14432/DIST/PLA/2016', materia: 'LP', actividad: 'Distribución' }), 'displa');
   assert.equal(tipoPermiso({ nombre: 'LP/16140/EXP/ES/2016', materia: 'LP', actividad: 'Expendio' }), 'es');

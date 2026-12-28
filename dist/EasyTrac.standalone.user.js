@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         EasyTRAC
 // @namespace    easytrac
-// @version      1.1.27
+// @version      1.1.28
 // @description  Toolkit SIRETRAC en un solo sidebar: ACS, acuses, venta, fecha, precios CNE y traspasos.
 // @author       ojuel
 // @match        https://siretrac.cne.gob.mx/*
@@ -25,7 +25,7 @@
   var root = typeof globalThis !== 'undefined' ? globalThis : window;
   var ET = root.EasyTrac = root.EasyTrac || {};
 
-  ET.version = '1.1.27'; /* tools/build.mjs replace con la versión de package.json */
+  ET.version = '1.1.28'; /* tools/build.mjs replace con la versión de package.json */
 
   ET.log = function () {
     try { console.log.apply(console, ['[EasyTrac]'].concat([].slice.call(arguments))); } catch (e) {}
@@ -7882,13 +7882,15 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
       var vig = j[T.vig];
       if (!vig || !vig.idPrecio) continue;
       var modo = T.vehiculo ? 'litro' : 'kg';
+      var pendientes = Array.isArray(j[T.pend]) ? j[T.pend] : [];
+      /* SIRETRAC devuelve un recipiente con precio 0 cuando la estación solo maneja litro. */
+      if (T.recipiente && !(num(vig.precio) > 0) && !(num(vig.precioNuevo) > 0) && !pendientes.length) continue;
       if (T.precio == null || isNaN(T.precio)) {
         cuenta.sinPrecio++;
         filas.push(fila(T.etq, vig.precio, null, '', modo, 'sin precio'));
         continue;
       }
       var txtNuevo = Number(T.precio).toFixed(2);
-      var pendientes = Array.isArray(j[T.pend]) ? j[T.pend] : [];
       var conserva = false, borro = false, pendIgual = null;
       for (var pi = 0; pi < pendientes.length; pi++) {
         var pend = pendientes[pi];

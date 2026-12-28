@@ -607,13 +607,15 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
       var vig = j[T.vig];
       if (!vig || !vig.idPrecio) continue;
       var modo = T.vehiculo ? 'litro' : 'kg';
+      var pendientes = Array.isArray(j[T.pend]) ? j[T.pend] : [];
+      /* SIRETRAC devuelve un recipiente con precio 0 cuando la estación solo maneja litro. */
+      if (T.recipiente && !(num(vig.precio) > 0) && !(num(vig.precioNuevo) > 0) && !pendientes.length) continue;
       if (T.precio == null || isNaN(T.precio)) {
         cuenta.sinPrecio++;
         filas.push(fila(T.etq, vig.precio, null, '', modo, 'sin precio'));
         continue;
       }
       var txtNuevo = Number(T.precio).toFixed(2);
-      var pendientes = Array.isArray(j[T.pend]) ? j[T.pend] : [];
       var conserva = false, borro = false, pendIgual = null;
       for (var pi = 0; pi < pendientes.length; pi++) {
         var pend = pendientes[pi];
