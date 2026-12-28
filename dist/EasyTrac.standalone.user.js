@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         EasyTRAC
 // @namespace    easytrac
-// @version      1.1.28
+// @version      1.1.29
 // @description  Toolkit SIRETRAC en un solo sidebar: ACS, acuses, venta, fecha, precios CNE y traspasos.
 // @author       ojuel
 // @match        https://siretrac.cne.gob.mx/*
@@ -25,7 +25,7 @@
   var root = typeof globalThis !== 'undefined' ? globalThis : window;
   var ET = root.EasyTrac = root.EasyTrac || {};
 
-  ET.version = '1.1.28'; /* tools/build.mjs replace con la versión de package.json */
+  ET.version = '1.1.29'; /* tools/build.mjs replace con la versión de package.json */
 
   ET.log = function () {
     try { console.log.apply(console, ['[EasyTrac]'].concat([].slice.call(arguments))); } catch (e) {}
@@ -493,16 +493,192 @@
     return numeroPermiso(valor) || formatoPermiso(valor).replace(/[^A-Z0-9/]/g, '');
   }
 
+  /* Permiso activo de SIRETRAC: #codigoregistro o el código visible del navbar. */
+  function permisoActivo(doc) {
+    doc = doc || (typeof document === 'undefined' ? null : document);
+    if (!doc) return '';
+    var textos = [];
+    var oculto = doc.querySelector('#codigoregistro');
+    if (oculto && oculto.value) textos.push(oculto.value);
+    if (doc.querySelectorAll) {
+      var nodos = doc.querySelectorAll('.hidden-xss, .navbar-custom-menu a, .tasks-menu a, #codigoregistro');
+      for (var i = 0; i < nodos.length; i++) {
+        var t = nodos[i].textContent || nodos[i].value || '';
+        if (/\b(?:LP|H)\s*\/\s*\d+/i.test(t)) textos.push(t);
+      }
+    }
+    for (var j = 0; j < textos.length; j++) {
+      var m = String(textos[j]).match(/(?:LP|H)\s*\/\s*\d+(?:\s*\/\s*[A-Z0-9]+)*/i);
+      if (m) return formatoPermiso(m[0]);
+    }
+    return '';
+  }
+
+  /* Selector rápido de permiso dentro del menú de usuario de SIRETRAC. */
+  var PERM_CSS =
+    '.et-perm-switch{display:block;width:100%;margin:6px 0;font:400 13px/1.35 var(--ui-font);color:var(--ui-fg);}' +
+    '.et-perm-switch>summary{list-style:none;cursor:pointer;padding:6px 8px;display:flex;align-items:center;gap:6px;' +
+    'border:1px solid var(--ui-border-input);background:var(--ui-bg);color:var(--ui-fg);}' +
+    '.et-perm-switch>summary::-webkit-details-marker{display:none;}' +
+    '.et-perm-switch>summary::after{content:"\\25BE";margin-left:auto;color:var(--ui-muted);}' +
+    '.et-perm-switch[open]>summary::after{content:"\\25B4";}' +
+    '.et-perm-switch>summary:hover{background:#f5f5f5;}' +
+    '.et-perm-list{display:grid;gap:4px;padding:6px;border:1px solid var(--ui-border);border-top:0;background:var(--ui-bg);' +
+    'max-height:240px;overflow:auto;}' +
+    '.et-perm-item{display:grid;gap:1px;text-align:left;padding:6px 8px;border:1px solid var(--ui-border);' +
+    'background:var(--ui-bg);color:var(--ui-fg);font:inherit;cursor:pointer;}' +
+    '.et-perm-item:hover{background:#f5f5f5;}' +
+    '.et-perm-item.on{border-color:var(--ui-primary);box-shadow:inset 3px 0 0 var(--ui-primary);}' +
+    '.et-perm-item:disabled{opacity:.6;cursor:wait;}' +
+    '.et-perm-item small{color:var(--ui-muted);font-size:11px;}' +
+    '.et-perm-msg{padding:2px 0;color:var(--ui-muted);font-size:12px;}' +
+    '.et-perm-msg.et-perm-err{color:var(--ui-danger);}';
+
+  function montarSelectorPermisos(host) {
+    if (!host || host.querySelector('.et-perm-switch')) return null;
+    var actual = permisoActivo(document);
+    var d = document.createElement('details');
+    d.className = 'et-perm-switch';
+    d.id = 'et-perm-switch';
+    var s = document.createElement('summary');
+    s.title = 'Cambiar de permiso sin salir de esta página';
+    var cod = document.createElement('span');
+    cod.textContent = actual || 'Cambiar permiso';
+    s.appendChild(cod);
+    var box = document.createElement('div');
+    box.className = 'et-perm-list';
+    var msg = document.createElement('div');
+    msg.className = 'et-perm-msg';
+    msg.textContent = 'Abre la lista para cambiar de permiso.';
+    box.appendChild(msg);
+    d.appendChild(s);
+    d.appendChild(box);
+    host.appendChild(d);
+
+    var cargado = false, cambiando = false;
+
+    function pintar(lista) {
+      box.innerHTML = '';
+      if (!lista.length) {
+        msg.className = 'et-perm-msg';
+        msg.textContent = 'No hay permisos para cambiar.';
+        box.appendChild(msg);
+        return;
+      }
+      var activaClave = clavePermiso(permisoActivo(document) || cod.textContent);
+      lista.forEach(function (p) {
+        var nombre = formatoPermiso(p.nombre || p.codigo || p.id);
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'et-perm-item' + (clavePermiso(nombre) && clavePermiso(nombre) === activaClave ? ' on' : '');
+        b.setAttribute('data-et-permiso-id', p.id);
+        var c = document.createElement('span');
+        c.textContent = nombre || p.id;
+        b.appendChild(c);
+        if (p.razon) {
+          var r = document.createElement('small');
+          r.textContent = p.razon;
+          b.appendChild(r);
+        }
+        b.addEventListener('click', function () { activar(p); });
+        box.appendChild(b);
+      });
+    }
+
+    function cargar() {
+      var local = typeof DOMParser === 'function' ? permisosDeDocumento(document) : [];
+      if (local.length) { pintar(local); return; }
+      msg.className = 'et-perm-msg';
+      msg.textContent = 'Cargando permisos…';
+      fetch('/OrdenDePedido/Permisos', { credentials: 'include' })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+        .then(function (html) {
+          return typeof DOMParser === 'function'
+            ? permisosDeDocumento(new DOMParser().parseFromString(html, 'text/html'))
+            : [];
+        })
+        .then(pintar)
+        .catch(function (e) {
+          cargado = false;
+          msg.className = 'et-perm-msg et-perm-err';
+          msg.textContent = 'No se pudieron cargar los permisos: ' + ((e && e.message) || e);
+        });
+    }
+
+    function activar(p) {
+      if (cambiando) return;
+      var nombre = formatoPermiso(p.nombre || p.codigo || p.id);
+      var clave = clavePermiso(nombre);
+      if (clave && clave === clavePermiso(permisoActivo(document))) { d.open = false; return; }
+      cambiando = true;
+      var botones = box.querySelectorAll('button');
+      for (var i = 0; i < botones.length; i++) botones[i].disabled = true;
+      var qs = new URLSearchParams({
+        idPermiso: p.id,
+        permiso: p.nombre || p.codigo || nombre,
+        idPermisionario: '0',
+        idPermisoMateria: '0',
+        idPermisoActividad: '0',
+        razonSocial: p.razon || '',
+        estatus: 'False',
+        capacidadOperativa: '0'
+      });
+      fetch('/OrdenDePedido/SeleccionarPermiso?' + qs.toString(), { credentials: 'include' })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+        .then(function (txt) {
+          if (/sesi[oó]n\s+expirada/i.test(txt)) throw new Error('Sesión expirada');
+          location.reload();
+        })
+        .catch(function (e) {
+          cambiando = false;
+          for (var j = 0; j < botones.length; j++) botones[j].disabled = false;
+          var err = document.createElement('div');
+          err.className = 'et-perm-msg et-perm-err';
+          err.textContent = 'No se pudo cambiar el permiso: ' + ((e && e.message) || e);
+          box.appendChild(err);
+        });
+    }
+
+    d.addEventListener('toggle', function () {
+      if (d.open && !cargado) { cargado = true; cargar(); }
+    });
+    return d;
+  }
+
+  function iniciarSelectorPermisos() {
+    if (typeof document === 'undefined' || document.getElementById('et-perm-switch')) return;
+    var host = document.querySelector('.tasks-menu');
+    if (host) { montarSelectorPermisos(host); return; }
+    setTimeout(function () {
+      if (document.getElementById('et-perm-switch')) return;
+      var fallback = document.querySelector('.tasks-menu') || document.getElementById('shub-head');
+      if (fallback) montarSelectorPermisos(fallback);
+    }, 0);
+  }
+
   ET.core = ET.core || {};
   ET.core.permisos = {
     escanearPermisos: escanearPermisos,
     permisosDeDocumento: permisosDeDocumento,
     permisoUrlPorId: permisoUrlPorId,
     permisoDeUrl: permisoDeUrl,
+    permisoActivo: permisoActivo,
     formatoPermiso: formatoPermiso,
     numeroPermiso: numeroPermiso,
     clavePermiso: clavePermiso
   };
+
+  if (typeof document !== 'undefined' && typeof ET.ready === 'function') {
+    ET.ready(function () {
+      if (!document.getElementById('et-perm-css')) {
+        var st = document.createElement('style');
+        st.id = 'et-perm-css';
+        st.textContent = PERM_CSS;
+        (document.head || document.documentElement).appendChild(st);
+      }
+      iniciarSelectorPermisos();
+    });
+  }
 })();
 
 /* ---- src/10-ui-tokens.js ---- */

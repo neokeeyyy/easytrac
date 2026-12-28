@@ -115,6 +115,38 @@ test('las listas con permiso se agrupan en árbol colapsable y editan en ventana
   expect(nodo.querySelectorAll('form.et-fields').length).toBe(2);
 });
 
+test('el selector de permisos del menú cambia sin salir de la página', async () => {
+  const menu = '<ul><li class="tasks-menu">' +
+    '<a href="#"><span class="hidden-xss">&nbsp;MIGUEL ANGEL OBREGON RIVERA</span></a>' +
+    '<a href="#"><span class="hidden-xss">&nbsp;LP/14432/DIST/PLA/2016</span></a>' +
+    '<a href="#"><span class="hidden-xss">&nbsp;GAS DE OJUELOS SA DE CV</span></a>' +
+    '</li></ul>';
+  const tabla = '<table id="example"><thead><tr><th>#</th><th>Permiso</th><th>Razón Social</th><th>Materia</th><th>Actividad</th></tr></thead><tbody>' +
+    '<tr><td>1</td><td>LP/14432/DIST/PLA/2016</td><td>GAS DE OJUELOS SA DE CV</td><td>LP</td><td>Distribución</td><td><a href="/OrdenDePedido/SeleccionarPermiso?idPermiso=111">x</a></td></tr>' +
+    '<tr><td>2</td><td>LP/16140/EXP/ES/2016</td><td>OTRA SA DE CV</td><td>LP</td><td>Expendio</td><td><a href="/OrdenDePedido/SeleccionarPermiso?idPermiso=222">x</a></td></tr>' +
+    '</tbody></table>';
+  const llamadas = [];
+  const win = await boot('https://siretrac.cne.gob.mx/GasLP/Compras/Index', menu + tabla, undefined, (w) => {
+    w.fetch = (url) => { llamadas.push(String(url)); return new Promise(() => {}); };
+  });
+  const doc = win.document;
+  const det = doc.querySelector('.tasks-menu #et-perm-switch');
+  expect(det).toBeTruthy();
+  expect(det.querySelector('summary').textContent).toContain('LP/14432/DIST/PLA/2016');
+  det.open = true;
+  det.dispatchEvent(new win.Event('toggle'));
+  await new Promise((r) => setTimeout(r, 20));
+  const items = det.querySelectorAll('.et-perm-item');
+  expect(items.length).toBe(2);
+  expect(items[0].classList.contains('on')).toBe(true);
+  items[1].click();
+  await new Promise((r) => setTimeout(r, 20));
+  expect(llamadas.length).toBe(1);
+  expect(llamadas[0]).toContain('/OrdenDePedido/SeleccionarPermiso?');
+  expect(llamadas[0]).toContain('idPermiso=222');
+  expect(llamadas[0]).toContain('permiso=LP%2F16140%2FEXP%2FES%2F2016');
+});
+
 test('el aviso de revisar la configuración ya no aparece', async () => {
   const win = await boot('https://siretrac.cne.gob.mx/GasLP/Compras/ListaRegistros');
   await new Promise((r) => setTimeout(r, 10));
