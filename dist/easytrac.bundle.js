@@ -6,7 +6,7 @@
   var root = typeof globalThis !== 'undefined' ? globalThis : window;
   var ET = root.EasyTrac = root.EasyTrac || {};
 
-  ET.version = '1.1.32'; /* tools/build.mjs replace con la versión de package.json */
+  ET.version = '1.1.33'; /* tools/build.mjs replace con la versión de package.json */
 
   ET.log = function () {
     try { console.log.apply(console, ['[EasyTrac]'].concat([].slice.call(arguments))); } catch (e) {}
@@ -1053,6 +1053,48 @@
     setTimeout(function () { try { foco.focus(); } catch (e) {} }, 0);
     return cerradoObj;
   }
+
+  /* Atajos de navegación en el menú lateral de SIRETRAC, con el mismo POST del sitio. */
+  var ATAJOS = [
+    { id: 'inicio', texto: 'Inicio', url: '/Petroliferos/Home', icono: 'fa-house' },
+    { id: 'permisos', texto: 'Permisos', url: '/OrdenDePedido/Permisos', icono: 'fa-key' }
+  ];
+  function navegarSitio(url) {
+    if (typeof window.SendMethodPost === 'function') { window.SendMethodPost(url); return; }
+    window.location.href = url;
+  }
+  function inyectarAtajos() {
+    if (typeof document === 'undefined') return;
+    var menu = document.getElementById('menuNavBar') || document.querySelector('.main-sidebar .sidebar-menu');
+    if (!menu || menu.querySelector('.et-atajo')) return;
+    var frag = document.createDocumentFragment();
+    ATAJOS.forEach(function (a) {
+      var li = document.createElement('li');
+      li.className = 'et-atajo';
+      li.setAttribute('data-et-atajo', a.id);
+      var link = document.createElement('a');
+      link.href = a.url;
+      link.className = 'nav-link';
+      link.style.cursor = 'pointer';
+      var icono = document.createElement('i');
+      icono.className = 'fa-solid ' + a.icono;
+      icono.setAttribute('aria-hidden', 'true');
+      link.appendChild(icono);
+      link.appendChild(document.createTextNode('\u00A0'));
+      var span = document.createElement('span');
+      span.textContent = a.texto;
+      link.appendChild(span);
+      link.addEventListener('click', function (ev) {
+        if ((ev.button || 0) !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+        ev.preventDefault();
+        navegarSitio(a.url);
+      });
+      li.appendChild(link);
+      frag.appendChild(li);
+    });
+    menu.insertBefore(frag, menu.firstChild);
+  }
+  if (typeof document !== 'undefined' && typeof ET.ready === 'function') ET.ready(inyectarAtajos);
 
   ET.ui = ET.ui || {};
   ET.ui.tab = tab;

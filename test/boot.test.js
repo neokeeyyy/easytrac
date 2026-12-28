@@ -176,6 +176,24 @@ test('cambiar de permiso no confunde una página con el texto sesión expirada',
   expect(doc.querySelector('#et-perm-panel .et-perm-err')).toBeFalsy();
 });
 
+test('el menú lateral de SIRETRAC agrega atajos de Inicio y Permisos', async () => {
+  const aside = '<aside class="main-sidebar"><ul class="sidebar-menu tree" id="menuNavBar">' +
+    '<li><a class="nav-link"><span>Precios al público</span></a></li></ul></aside>';
+  const win = await boot('https://siretrac.cne.gob.mx/GasLP/Precios/Index', aside, undefined, (w) => {
+    w.__nav = [];
+    w.SendMethodPost = (url) => { w.__nav.push(url); };
+  });
+  const doc = win.document;
+  const atajos = doc.querySelectorAll('#menuNavBar > li.et-atajo');
+  expect(Array.from(atajos).map((li) => li.getAttribute('data-et-atajo'))).toEqual(['inicio', 'permisos']);
+  expect(atajos[0].textContent).toContain('Inicio');
+  expect(doc.querySelector('#menuNavBar').firstElementChild.getAttribute('data-et-atajo')).toBe('inicio');
+  atajos[0].querySelector('a').click();
+  expect(win.__nav).toEqual(['/Petroliferos/Home']);
+  atajos[1].querySelector('a').click();
+  expect(win.__nav).toEqual(['/Petroliferos/Home', '/OrdenDePedido/Permisos']);
+});
+
 test('el aviso de revisar la configuración ya no aparece', async () => {
   const win = await boot('https://siretrac.cne.gob.mx/GasLP/Compras/ListaRegistros');
   await new Promise((r) => setTimeout(r, 10));
