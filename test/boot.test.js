@@ -155,6 +155,27 @@ test('el selector de permisos se superpone al header sin romperlo', async () => 
   expect(llamadas[0]).toContain('permiso=LP%2F16140%2FEXP%2FES%2F2016');
 });
 
+test('cambiar de permiso no confunde una página con el texto sesión expirada', async () => {
+  const menu = '<ul><li class="tasks-menu">' +
+    '<a href="#"><span class="hidden-xss">&nbsp;LP/14432/DIST/PLA/2016</span></a>' +
+    '<a href="/OrdenDePedido/Permisos">Cambiar permiso</a>' +
+    '</li></ul>';
+  const tabla = '<table id="example"><thead><tr><th>#</th><th>Permiso</th><th>Razón Social</th><th>Materia</th><th>Actividad</th></tr></thead><tbody>' +
+    '<tr><td>1</td><td>LP/14432/DIST/PLA/2016</td><td>GAS DE OJUELOS SA DE CV</td><td>LP</td><td>Distribución</td><td><a href="/OrdenDePedido/SeleccionarPermiso?idPermiso=111">x</a></td></tr>' +
+    '<tr><td>2</td><td>LP/16140/EXP/ES/2016</td><td>OTRA SA DE CV</td><td>LP</td><td>Expendio</td><td><a href="/OrdenDePedido/SeleccionarPermiso?idPermiso=222">x</a></td></tr>' +
+    '</tbody></table>';
+  const win = await boot('https://siretrac.cne.gob.mx/GasLP/Compras/Index', menu + tabla, undefined, (w) => {
+    w.fetch = async () => ({ ok: true, status: 200, text: async () => '<script>var m = "Sesión expirada";</script>' });
+  });
+  const doc = win.document;
+  doc.querySelector('.tasks-menu #et-perm-trigger').click();
+  await new Promise((r) => setTimeout(r, 20));
+  const items = doc.querySelectorAll('#et-perm-panel .et-perm-item');
+  items[1].click();
+  await new Promise((r) => setTimeout(r, 30));
+  expect(doc.querySelector('#et-perm-panel .et-perm-err')).toBeFalsy();
+});
+
 test('el aviso de revisar la configuración ya no aparece', async () => {
   const win = await boot('https://siretrac.cne.gob.mx/GasLP/Compras/ListaRegistros');
   await new Promise((r) => setTimeout(r, 10));

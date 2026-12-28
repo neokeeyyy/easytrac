@@ -260,10 +260,7 @@
       });
       fetch('/OrdenDePedido/SeleccionarPermiso?' + qs.toString(), { credentials: 'include' })
         .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
-        .then(function (txt) {
-          if (/sesi[oó]n\s+expirada/i.test(txt)) throw new Error('Sesión expirada');
-          location.reload();
-        })
+        .then(function () { location.reload(); })
         .catch(function (e) {
           cambiando = false;
           for (var j = 0; j < botones.length; j++) botones[j].disabled = false;

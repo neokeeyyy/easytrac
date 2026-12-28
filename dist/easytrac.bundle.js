@@ -6,7 +6,7 @@
   var root = typeof globalThis !== 'undefined' ? globalThis : window;
   var ET = root.EasyTrac = root.EasyTrac || {};
 
-  ET.version = '1.1.31'; /* tools/build.mjs replace con la versión de package.json */
+  ET.version = '1.1.32'; /* tools/build.mjs replace con la versión de package.json */
 
   ET.log = function () {
     try { console.log.apply(console, ['[EasyTrac]'].concat([].slice.call(arguments))); } catch (e) {}
@@ -621,10 +621,7 @@
       });
       fetch('/OrdenDePedido/SeleccionarPermiso?' + qs.toString(), { credentials: 'include' })
         .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
-        .then(function (txt) {
-          if (/sesi[oó]n\s+expirada/i.test(txt)) throw new Error('Sesión expirada');
-          location.reload();
-        })
+        .then(function () { location.reload(); })
         .catch(function (e) {
           cambiando = false;
           for (var j = 0; j < botones.length; j++) botones[j].disabled = false;
