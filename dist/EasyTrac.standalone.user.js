@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         EasyTRAC
 // @namespace    easytrac
-// @version      1.1.24
+// @version      1.1.25
 // @description  Toolkit SIRETRAC en un solo sidebar: ACS, acuses, venta, fecha, precios CNE y traspasos.
 // @author       ojuel
 // @match        https://siretrac.cne.gob.mx/*
@@ -25,7 +25,7 @@
   var root = typeof globalThis !== 'undefined' ? globalThis : window;
   var ET = root.EasyTrac = root.EasyTrac || {};
 
-  ET.version = '1.1.24'; /* tools/build.mjs replace con la versión de package.json */
+  ET.version = '1.1.25'; /* tools/build.mjs replace con la versión de package.json */
 
   ET.log = function () {
     try { console.log.apply(console, ['[EasyTrac]'].concat([].slice.call(arguments))); } catch (e) {}
@@ -7041,6 +7041,120 @@ function partesFecha(f) {
       || null;
   }
 
+  function campoNorm(k) {
+    return norm(k).replace(/[^A-Z0-9]/g, '');
+  }
+
+  function esCampoEstado(k) {
+    var x = campoNorm(k);
+    return /(ESTADO|ENTIDAD)/.test(x);
+  }
+
+  function esCampoMunicipio(k) {
+    var x = campoNorm(k);
+    return /(MUNICIPIO|MUNICIPALIDAD|DELEGACION|ALCALDIA)/.test(x);
+  }
+
+  function unicos(arr) {
+    var vistos = new Set(), out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var k = norm(arr[i]);
+      if (!k || vistos.has(k)) continue;
+      vistos.add(k);
+      out.push(String(arr[i]).trim());
+    }
+    return out;
+  }
+
+  // Busca un par estado/municipio del PDF entre los valores capturados.
+  function ubicarEnMapa(mapa, estados, municipios) {
+    var est = unicos(estados), muni = unicos(municipios);
+    var hallados = [];
+    for (var i = 0; i < est.length; i++) {
+      for (var j = 0; j < muni.length; j++) {
+        var p = precioDe(mapa, est[i], muni[j]);
+        if (!p) continue;
+        var k = clave(p.estado, p.municipio);
+        if (hallados.indexOf(k) < 0) hallados.push(k);
+      }
+    }
+    if (hallados.length !== 1) return null;
+    var v = mapa.get(hallados[0]);
+    return { estado: v.estado, municipio: v.municipio };
+  }
+
+  function ubicacionEnJson(j, mapa) {
+    var estados = [], municipios = [], vistos = new Set();
+    function recorrer(v, ctx) {
+      if (v == null) return;
+      if (typeof v === 'string') {
+        if (ctx === 'estado') estados.push(v);
+        else if (ctx === 'municipio') municipios.push(v);
+        return;
+      }
+      if (typeof v !== 'object' || vistos.has(v)) return;
+      vistos.add(v);
+      if (Array.isArray(v)) { v.forEach(function (x) { recorrer(x, ctx); }); return; }
+      Object.keys(v).forEach(function (k) {
+        var c = esCampoEstado(k) ? 'estado' : (esCampoMunicipio(k) ? 'municipio' : ctx);
+        recorrer(v[k], c);
+      });
+    }
+    recorrer(j, '');
+    return ubicarEnMapa(mapa, estados, municipios);
+  }
+
+  function ubicacionEnDoc(doc, mapa) {
+    var estados = [], municipios = [];
+    var campos = doc.querySelectorAll('input, select, textarea');
+    for (var i = 0; i < campos.length; i++) {
+      var el = campos[i];
+      var ce = esCampoEstado(el.id || '') || esCampoEstado(el.name || '');
+      var cm = esCampoMunicipio(el.id || '') || esCampoMunicipio(el.name || '');
+      if (!ce && !cm) continue;
+      var val = el.value;
+      if (el.tagName === 'SELECT' && el.selectedIndex >= 0 && el.options[el.selectedIndex]) {
+        val = el.options[el.selectedIndex].textContent || val;
+      }
+      if (!val) continue;
+      (cm ? municipios : estados).push(val);
+    }
+    var nodos = doc.querySelectorAll('[id], [name]');
+    for (var n = 0; n < nodos.length; n++) {
+      var el2 = nodos[n];
+      if (/^(INPUT|SELECT|TEXTAREA)$/.test(el2.tagName)) continue;
+      var ne = esCampoEstado(el2.id || '') || esCampoEstado(el2.name || '');
+      var nm = esCampoMunicipio(el2.id || '') || esCampoMunicipio(el2.name || '');
+      if (!ne && !nm) continue;
+      var t2 = String(el2.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!t2 || t2.length > 80) continue;
+      (nm ? municipios : estados).push(t2.replace(/^(ESTADO|ENTIDAD FEDERATIVA|MUNICIPIO)\s*:?\s*/i, ''));
+    }
+    var ubi = ubicarEnMapa(mapa, estados, municipios);
+    if (ubi) return ubi;
+    var etiquetas = doc.querySelectorAll('label, th, dt');
+    for (var l = 0; l < etiquetas.length; l++) {
+      var et = norm(etiquetas[l].textContent);
+      var ce2 = /^(ESTADO|ENTIDAD)/.test(et);
+      var cm2 = /^MUNICIPIO/.test(et);
+      if (!ce2 && !cm2) continue;
+      var control = etiquetas[l].htmlFor ? doc.getElementById(etiquetas[l].htmlFor) : etiquetas[l].querySelector('input, select, textarea');
+      var v2 = '';
+      if (control) {
+        v2 = control.value;
+        if (control.tagName === 'SELECT' && control.selectedIndex >= 0 && control.options[control.selectedIndex]) {
+          v2 = control.options[control.selectedIndex].textContent || v2;
+        }
+      } else {
+        var sig = etiquetas[l].nextElementSibling;
+        v2 = String(sig ? sig.textContent : etiquetas[l].textContent).replace(/\s+/g, ' ').trim();
+        if (sig) v2 = v2.replace(/^(ESTADO|ENTIDAD FEDERATIVA|MUNICIPIO)\s*:?\s*/i, '');
+      }
+      if (v2 && v2.length <= 80) (cm2 ? municipios : estados).push(v2);
+    }
+    return ubicarEnMapa(mapa, estados, municipios);
+  }
+
   function fechaPdf(href, texto) {
     // Los archivos de la CNE traen la fecha con guiones bajos: DEL_22_AL_28...
     var s = norm(href + ' ' + (texto || '')).replace(/_/g, ' ');
@@ -7258,12 +7372,17 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
     return { sinPrecio: 0, sinUbicacion: 0, yaPendiente: 0, igual: 0, reemplazar: 0 };
   }
 
+  function fila(municipio, actual, nuevo, fecha, modo, situacion) {
+    return { municipio: municipio, actual: actual, nuevo: nuevo, fecha: fecha, modo: modo, situacion: situacion };
+  }
+
   // Arma los items de guardado de un permiso a partir de las listas vigentes.
   // Los precios por aplicar se comparan: si ya coinciden se conservan; si difieren se borran y se programan de nuevo.
   function planPermiso(j, permiso, fmt, mapa) {
     var items = [], filas = [], faltan = [], cadena = '';
     var borrar = [], cadenaBorrar = '';
     var cuenta = nuevaCuenta();
+    var fechaBase = fmt.aplicaTxt + ' ' + fmt.hora;
     var listas = [
       { nombre: 'listaPreciosVigentesAutoTanque', pend: 'listaPreciosXaplicarAutoTanque', modo: 'litro' },
       { nombre: 'listaPreciosVigentesRecipiente', pend: 'listaPreciosXaplicarRecipiente', modo: 'kg' }
@@ -7277,22 +7396,45 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
         if (!row.estado || !row.municipio) { cuenta.sinUbicacion++; continue; }
         var p = precioDe(mapa, row.estado, row.municipio);
         var nuevo = p ? (L.modo === 'kg' ? p.kg : p.litro) : null;
-        if (nuevo == null || isNaN(nuevo)) { cuenta.sinPrecio++; faltan.push(row.estado + ' / ' + row.municipio); continue; }
+        if (nuevo == null || isNaN(nuevo)) {
+          cuenta.sinPrecio++; faltan.push(row.estado + ' / ' + row.municipio);
+          filas.push(fila(row.municipio, row.precio, null, '', L.modo, 'sin precio'));
+          continue;
+        }
         var txtNuevo = Number(nuevo).toFixed(2);
-        var conserva = false, borro = false;
+        var conserva = false, borro = false, pendIgual = null;
         for (var pi = 0; pi < pendientes.length; pi++) {
           var pend = pendientes[pi];
           if (!mismaUbi(pend, row)) continue;
-          if (mismoPrecio(pend.precioNuevo, nuevo)) { conserva = true; continue; }
+          if (mismoPrecio(pend.precioNuevo, nuevo)) {
+            conserva = true;
+            if (!pendIgual) pendIgual = pend;
+            continue;
+          }
           borrar.push({ idPrecio: pend.idPrecio });
           cadenaBorrar += cadenaPendiente(pend, L.modo);
           borro = true;
         }
         if (borro) cuenta.reemplazar++;
-        if (num(row.precioNuevo) > 0) { cuenta.yaPendiente++; continue; }
+        var lugar = row.municipio + (L.modo === 'kg' ? ' · recipiente' : '');
+        if (conserva) {
+          filas.push(fila(lugar, row.precio, txtNuevo,
+            pendIgual ? pendIgual.fechaNuevoPrecio + ' ' + pendIgual.horaNuevoPrecio : fechaBase, L.modo, 'programado'));
+          cuenta.yaPendiente++;
+          continue;
+        }
         var actual = num(row.precio);
-        if (actual != null && Math.abs(actual - nuevo) < 0.005) { cuenta.igual++; continue; }
-        if (conserva) { cuenta.yaPendiente++; continue; }
+        if (actual != null && Math.abs(actual - nuevo) < 0.005) {
+          filas.push(fila(lugar, row.precio, txtNuevo, '', L.modo, borro ? 'reemplaza' : 'igual'));
+          cuenta.igual++;
+          continue;
+        }
+        if (num(row.precioNuevo) > 0 && !borro) {
+          filas.push(fila(lugar, row.precio, row.precioNuevo || txtNuevo,
+            (row.fechaNuevoPrecio || '') + ' ' + (row.horaNuevoPrecio || ''), L.modo, 'programado'));
+          cuenta.yaPendiente++;
+          continue;
+        }
         var item = {
           idPrecio: row.idPrecio,
           idPermiso: row.idPermiso ? row.idPermiso : permiso.id,
@@ -7309,7 +7451,7 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
         };
         if (L.modo === 'kg') item.capacidadKg = row.capacidadKg;
         items.push(item);
-        filas.push({ estado: row.estado, municipio: row.municipio, localidad: row.localidad, actual: row.precio, nuevo: txtNuevo, modo: L.modo });
+        filas.push(fila(lugar, row.precio, txtNuevo, fechaBase, L.modo, borro ? 'reemplaza' : 'nuevo'));
         if (L.modo === 'kg') {
           cadena += '|Entidad Federativa=' + row.estado + '|Municipio=' + row.municipio + '|Localidad=' + row.localidad +
             '|Precio vigente por Kg=' + row.precio + '|Capacidad Kg=' + row.capacidadKg +
@@ -7328,6 +7470,7 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
   function planEs(j, permiso, fmt, precios) {
     var items = [], filas = [], borrar = [], cadena = '', cadenaBorrar = '';
     var cuenta = nuevaCuenta();
+    var fechaBase = fmt.aplicaTxt + ' ' + fmt.hora;
     precios = precios || {};
     var tipos = [
       { etq: 'Vehiculo', vig: 'registroPrecioVigenteVehiculo', pend: 'listaPreciosXaplicarVehiculo', vehiculo: true, recipiente: false, precio: precios.vehiculo },
@@ -7337,23 +7480,47 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
       var T = tipos[ti];
       var vig = j[T.vig];
       if (!vig || !vig.idPrecio) continue;
-      if (T.precio == null || isNaN(T.precio)) { cuenta.sinPrecio++; continue; }
+      var modo = T.vehiculo ? 'litro' : 'kg';
+      if (T.precio == null || isNaN(T.precio)) {
+        cuenta.sinPrecio++;
+        filas.push(fila(T.etq, vig.precio, null, '', modo, 'sin precio'));
+        continue;
+      }
       var txtNuevo = Number(T.precio).toFixed(2);
       var pendientes = Array.isArray(j[T.pend]) ? j[T.pend] : [];
-      var conserva = false, borro = false;
+      var conserva = false, borro = false, pendIgual = null;
       for (var pi = 0; pi < pendientes.length; pi++) {
         var pend = pendientes[pi];
-        if (mismoPrecio(pend.precioNuevo, T.precio)) { conserva = true; continue; }
+        if (mismoPrecio(pend.precioNuevo, T.precio)) {
+          conserva = true;
+          if (!pendIgual) pendIgual = pend;
+          continue;
+        }
         borrar.push({ idPrecio: pend.idPrecio });
         cadenaBorrar += '|' + T.etq + '|Precio nuevo=' + pend.precioNuevo +
           '|Fecha y hora de aplicación:' + pend.fechaNuevoPrecio + ' ' + pend.horaNuevoPrecio;
         borro = true;
       }
       if (borro) cuenta.reemplazar++;
-      if (num(vig.precioNuevo) > 0) { cuenta.yaPendiente++; continue; }
+      var etq = T.vehiculo ? 'Vehículo' : 'Recipiente';
+      if (conserva) {
+        filas.push(fila(etq, vig.precio, txtNuevo,
+          pendIgual ? pendIgual.fechaNuevoPrecio + ' ' + pendIgual.horaNuevoPrecio : fechaBase, modo, 'programado'));
+        cuenta.yaPendiente++;
+        continue;
+      }
       var actual = num(vig.precio);
-      if (actual != null && Math.abs(actual - T.precio) < 0.005) { cuenta.igual++; continue; }
-      if (conserva) { cuenta.yaPendiente++; continue; }
+      if (actual != null && Math.abs(actual - T.precio) < 0.005) {
+        filas.push(fila(etq, vig.precio, txtNuevo, '', modo, borro ? 'reemplaza' : 'igual'));
+        cuenta.igual++;
+        continue;
+      }
+      if (num(vig.precioNuevo) > 0 && !borro) {
+        filas.push(fila(etq, vig.precio, vig.precioNuevo || txtNuevo,
+          (vig.fechaNuevoPrecio || '') + ' ' + (vig.horaNuevoPrecio || ''), modo, 'programado'));
+        cuenta.yaPendiente++;
+        continue;
+      }
       items.push({
         idPrecio: vig.idPrecio,
         idEstatus: 2,
@@ -7364,7 +7531,7 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
         horaNuevoPrecio: fmt.hora,
         precioNuevo: txtNuevo
       });
-      filas.push({ estado: T.etq, municipio: T.etq, localidad: T.etq, actual: vig.precio, nuevo: txtNuevo, modo: T.vehiculo ? 'litro' : 'kg' });
+      filas.push(fila(etq, vig.precio, txtNuevo, fechaBase, modo, borro ? 'reemplaza' : 'nuevo'));
       cadena += '|' + T.etq + '|Precio Vigente=' + vig.precio + '|Precio nuevo=' + txtNuevo +
         '|Fecha de aplicación=' + fmt.aplicaTxt + '|Hora de Aplicación=' + fmt.hora;
     }
@@ -7481,26 +7648,25 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
     return '';
   }
 
-  async function leerRegistroEs() {
-    var r = await fetch('/GasLP/Precios/RegistroPrecioES', { credentials: 'include' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    var doc = new DOMParser().parseFromString(await r.text(), 'text/html');
-    var max = doc.querySelector('#hdIdPrecioMaximo');
-    var dv = doc.querySelector('#hdDisplayVehiculo');
-    var dr = doc.querySelector('#hdDisplayRecipiente');
-    var precio = max ? num(max.value) : null;
-    var precios = {};
-    if (precio == null || isNaN(precio)) return precios;
-    if (dr && dr.value === 'normal' && !(dv && dv.value === 'normal')) precios.recipiente = precio;
-    else precios.vehiculo = precio;
-    return precios;
+  async function preciosEs(mapa, j) {
+    var ubi = ubicacionEnJson(j, mapa);
+    if (!ubi) {
+      var r = await fetch('/GasLP/Precios/RegistroPrecioES', { credentials: 'include' });
+      if (!r.ok) throw new Error('RegistroPrecioES: HTTP ' + r.status);
+      var doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+      ubi = ubicacionEnDoc(doc, mapa);
+    }
+    if (!ubi) throw new Error('No pude ubicar estado/municipio de la estación');
+    var p = precioDe(mapa, ubi.estado, ubi.municipio);
+    if (!p) throw new Error('La estación ' + ubi.municipio + ', ' + ubi.estado + ' no está en el PDF de la CNE');
+    return { vehiculo: p.litro, recipiente: p.kg, ubicacion: ubi };
   }
 
-  async function leerPermiso(p, tipo) {
+  async function leerPermiso(p, tipo, mapa) {
     var consulta = fechaHoraServidor(new Date());
     if (tipo === 'es') {
       var je = await listasPreciosEs(consulta);
-      return { j: je, precios: await leerRegistroEs() };
+      return { j: je, precios: await preciosEs(mapa, je) };
     }
     return { j: await listasPrecios(consulta), precios: null };
   }
@@ -7550,45 +7716,58 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
     }, 0);
   }
 
+  function mxn(v) {
+    var n = num(v);
+    return n == null ? '—' : '$' + n.toFixed(2);
+  }
+
   function renderBulk(fmt) {
     var box = document.getElementById('cne-bulk-list');
     if (!box) return;
     var total = totalBulk();
-    var html = '<table style="width:100%;border-collapse:collapse;font-size:11px">' +
-      '<thead><tr><th style="text-align:left;border-bottom:1px solid #ccc">Permiso</th>' +
-      '<th style="text-align:right;border-bottom:1px solid #ccc">Nuevos</th>' +
-      '<th style="text-align:left;border-bottom:1px solid #ccc">Detalle</th></tr></thead><tbody>';
+    var nuevos = 0, iguales = 0, reemplazos = 0;
+    bulkPlanes.forEach(function (x) {
+      if (!x.plan) return;
+      nuevos += x.plan.items.length;
+      iguales += x.plan.cuenta.igual + x.plan.cuenta.yaPendiente;
+      reemplazos += x.plan.borrar.length;
+    });
+    var html = '';
     bulkPlanes.forEach(function (x) {
       var p = x.permiso, plan = x.plan;
-      var det;
+      var tipo = x.tipo === 'es' ? 'Estación' : (x.tipo === 'displa' ? 'Planta' : '');
+      html += '<div style="margin-top:8px"><div style="font-size:11px;font-weight:600">' + esc(p.nombre) +
+        (tipo ? ' <span style="font-weight:400;color:#706F6F">· ' + tipo + '</span>' : '') + '</div>';
       if (x.error) {
-        det = '<span style="color:#C60C0E">Error: ' + esc(x.error) + '</span>';
-      } else {
-        det = plan.filas.slice(0, 4).map(function (f) {
-          return esc(f.municipio) + ' ' + esc(f.nuevo) + (f.modo === 'kg' ? ' kg' : ' L');
-        }).join('<br>');
-        if (plan.filas.length > 4) det += '<br>… +' + (plan.filas.length - 4);
-        var extra = [];
-        if (plan.cuenta.yaPendiente) extra.push(plan.cuenta.yaPendiente + ' ya programados iguales');
-        if (plan.cuenta.reemplazar) extra.push(plan.cuenta.reemplazar + ' reemplazados');
-        if (plan.borrar.length) extra.push(plan.borrar.length + ' por borrar');
-        if (plan.cuenta.igual) extra.push(plan.cuenta.igual + ' igual');
-        if (plan.cuenta.sinPrecio) extra.push(plan.cuenta.sinPrecio + ' sin precio');
-        if (plan.cuenta.sinUbicacion) extra.push(plan.cuenta.sinUbicacion + ' sin ubicación');
-        if (!plan.items.length && !plan.borrar.length) det = 'Sin cambios';
-        if (extra.length) det += (det ? '<br>' : '') + '<span style="color:#706F6F">' + extra.join(' · ') + '</span>';
+        html += '<div style="color:#C60C0E;font-size:11px">Error: ' + esc(x.error) + '</div></div>';
+        return;
       }
-      html += '<tr><td style="padding:2px 0;border-bottom:1px solid #eee">' + esc(p.nombre) +
-        (x.tipo ? ' <span style="color:#706F6F">' + x.tipo + '</span>' : '') + '</td>' +
-        '<td style="text-align:right;border-bottom:1px solid #eee">' + (x.error ? '—' : plan.items.length) + '</td>' +
-        '<td style="border-bottom:1px solid #eee">' + det + '</td></tr>';
+      html += '<table style="width:100%;border-collapse:collapse;font-size:11px;margin-top:2px">' +
+        '<thead><tr>' +
+        '<th style="text-align:left;font-weight:400;color:#706F6F;border-bottom:1px solid #ddd">Lugar</th>' +
+        '<th style="text-align:right;font-weight:400;color:#706F6F;border-bottom:1px solid #ddd">Actual</th>' +
+        '<th style="text-align:right;font-weight:400;color:#706F6F;border-bottom:1px solid #ddd">Nuevo</th>' +
+        '<th style="text-align:left;font-weight:400;color:#706F6F;border-bottom:1px solid #ddd;padding-left:4px">Aplica</th>' +
+        '</tr></thead><tbody>';
+      plan.filas.forEach(function (f) {
+        var fecha = f.situacion === 'sin precio' ? 'sin precio CNE' : (f.fecha ? esc(f.fecha) : '—');
+        var color = f.situacion === 'igual' || f.situacion === 'programado' ? '#706F6F' : 'inherit';
+        html += '<tr style="color:' + color + '">' +
+          '<td style="padding:1px 0;border-bottom:1px solid #f0f0f0">' + esc(f.municipio) + '</td>' +
+          '<td style="text-align:right;border-bottom:1px solid #f0f0f0">' + mxn(f.actual) + '</td>' +
+          '<td style="text-align:right;border-bottom:1px solid #f0f0f0">' + (f.nuevo == null ? '—' : mxn(f.nuevo)) + '</td>' +
+          '<td style="padding-left:4px;border-bottom:1px solid #f0f0f0">' + fecha + '</td>' +
+          '</tr>';
+      });
+      html += '</tbody></table></div>';
     });
-    html += '</tbody></table>';
     if (!bulkPlanes.length) html = '<div style="font-size:12px">No hay permisos de Gas LP en la tabla.</div>';
     box.innerHTML = html;
     var btn = document.getElementById('cne-bulk-send');
     if (btn) btn.style.display = total ? 'block' : 'none';
-    decirBulk('Revisados ' + bulkPlanes.length + ' permisos · ' + total + ' cambios · ' + fmt.aplicaTxt + ' ' + fmt.hora);
+    decirBulk('Revisados ' + bulkPlanes.length + ' permisos · ' + nuevos + ' por programar' +
+      (reemplazos ? ' · ' + reemplazos + ' por reemplazar' : '') +
+      (iguales ? ' · ' + iguales + ' ya iguales' : '') + ' · MXN · ' + fmt.aplicaTxt + ' ' + fmt.hora);
   }
 
   function planDe(x, estado, fmt) {
@@ -7619,7 +7798,7 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
           decirBulk('Revisando ' + (p.nombre || p.id) + ' (' + (i + 1) + '/' + permisos.length + ')…');
           try {
             await activaPermiso(p);
-            var estado = await leerPermiso(p, tipo);
+            var estado = await leerPermiso(p, tipo, bulkMapa);
             var plan = planDe({ tipo: tipo, permiso: p }, estado, fmt);
             bulkPlanes.push({ permiso: p, tipo: tipo, plan: plan });
           } catch (e) {
@@ -7702,7 +7881,7 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
         decirBulk('Enviando ' + (p.nombre || p.id) + ' (' + (i + 1) + '/' + enviables.length + ')…');
         try {
           await activaPermiso(p);
-          var estado = await leerPermiso(p, x.tipo);
+          var estado = await leerPermiso(p, x.tipo, bulkMapa);
           var plan = planDe(x, estado, fmt);
           if (!plan.items.length && !plan.borrar.length) { fallos.push((p.nombre || p.id) + ': sin cambios'); continue; }
           await aplicarPlan(x.tipo, plan);
@@ -7742,7 +7921,7 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { norm: norm, estadoKey: estadoKey, muniKey: muniKey, clave: clave, num: num, parseCneItems: parseCneItems, mapaCne: mapaCne, precioDe: precioDe, fechaPdf: fechaPdf, llenarTabla: llenarTabla, planPermiso: planPermiso, planEs: planEs, tipoPermiso: tipoPermiso };
+    module.exports = { norm: norm, estadoKey: estadoKey, muniKey: muniKey, clave: clave, num: num, parseCneItems: parseCneItems, mapaCne: mapaCne, precioDe: precioDe, fechaPdf: fechaPdf, llenarTabla: llenarTabla, planPermiso: planPermiso, planEs: planEs, tipoPermiso: tipoPermiso, ubicacionEnJson: ubicacionEnJson, ubicacionEnDoc: ubicacionEnDoc };
   }
 
   if (typeof document !== 'undefined') {

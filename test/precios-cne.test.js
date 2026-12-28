@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
 const api = require('../src/60-precios-cne.js');
-const { norm, estadoKey, muniKey, clave, num, parseCneItems, mapaCne, precioDe, fechaPdf, llenarTabla, planPermiso, planEs, tipoPermiso } = api;
+const { norm, estadoKey, muniKey, clave, num, parseCneItems, mapaCne, precioDe, fechaPdf, llenarTabla, planPermiso, planEs, tipoPermiso, ubicacionEnJson, ubicacionEnDoc } = api;
 
 const item = (str, x, y) => ({ str, transform: [1, 0, 0, 1, x, y] });
 
@@ -280,4 +280,46 @@ test('tipoPermiso detecta Gas LP de planta y estación', () => {
   assert.equal(tipoPermiso({ nombre: 'LP/16140/EXP/ES/2016', materia: 'LP', actividad: 'Expendio' }), 'es');
   assert.equal(tipoPermiso({ nombre: 'H/123/EXP/ES/2016', materia: 'H', actividad: 'Expendio' }), 'es');
   assert.equal(tipoPermiso({ nombre: 'GAS/1/EXP/ES/2016', materia: 'GAS NATURAL', actividad: 'Expendio' }), '');
+});
+
+test('ubicacionEnJson y ubicacionEnDoc ubican la estación para el PDF', () => {
+  const mapa = mapaCne([
+    { region: 1, estado: 'JALISCO', municipio: 'OJUELOS DE JALISCO', kg: 21.84, litro: 11.79 },
+    { region: 1, estado: 'JALISCO', municipio: 'GUADALAJARA', kg: 22.00, litro: 11.93 }
+  ]);
+  assert.deepEqual(ubicacionEnJson({
+    registroPrecioVigenteVehiculo: {
+      idPrecio: 16252807, estado: 'Jalisco', municipio: 'Guadalajara', precio: '11.93'
+    }
+  }, mapa), { estado: 'JALISCO', municipio: 'GUADALAJARA' });
+  assert.deepEqual(ubicacionEnJson({
+    registroPrecioVigenteVehiculo: {
+      idEstado: 14, idMunicipio: 39, estado: { nombre: 'Jalisco' }, municipio: { nombre: 'Guadalajara' }
+    }
+  }, mapa), { estado: 'JALISCO', municipio: 'GUADALAJARA' });
+  assert.equal(ubicacionEnJson({ registroPrecioVigenteVehiculo: { estado: 'Jalisco' } }, mapa), null);
+
+  const doc = new JSDOM(`<form>
+    <input id="idEstado" value="Jalisco">
+    <select id="idMunicipio"><option value="1">Ojuelos de Jalisco</option><option value="2" selected>Guadalajara</option></select>
+  </form>`).window.document;
+  assert.deepEqual(ubicacionEnDoc(doc, mapa), { estado: 'JALISCO', municipio: 'GUADALAJARA' });
+  const doc2 = new JSDOM('<div><span id="lblEstado">Jalisco</span><span id="lblMunicipio">Ojuelos de Jalisco</span></div>').window.document;
+  assert.deepEqual(ubicacionEnDoc(doc2, mapa), { estado: 'JALISCO', municipio: 'OJUELOS DE JALISCO' });
+});
+
+test('planEs reprograma aunque el vigente conserve el precioNuevo anterior', () => {
+  const fmt = { aplicaTxt: '28/12/2026', aplicaUS: '2026-12-28', hora: '12:22', registro: '2026-12-28 11:19:32' };
+  const permiso = { id: 2846, nombre: 'LP/16140/EXP/ES/2016' };
+  const plan = planEs({
+    registroPrecioVigenteVehiculo: { idPrecio: 16252807, precio: '11.93', precioNuevo: '12.10' },
+    listaPreciosXaplicarVehiculo: [{ idPrecio: 285993569, precioNuevo: '12.10', fechaNuevoPrecio: '28/12/2026', horaNuevoPrecio: '12:22' }],
+    registroPrecioVigenteRecipiente: null,
+    listaPreciosXaplicarRecipiente: []
+  }, permiso, fmt, { vehiculo: 12.03, recipiente: 22.00 });
+  assert.equal(plan.items.length, 1);
+  assert.equal(plan.items[0].precioNuevo, '12.03');
+  assert.deepEqual(plan.borrar, [{ idPrecio: 285993569 }]);
+  assert.equal(plan.cuenta.reemplazar, 1);
+  assert.equal(plan.filas[0].municipio, 'Vehículo');
 });
