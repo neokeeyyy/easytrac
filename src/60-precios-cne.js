@@ -14,6 +14,18 @@
     { lista: 'listaPreciosXaplicarRecipiente', tabla: 'idtblPreciosXaplicarRecipiente', modo: 'kg', fecha: 'idFechaPrecioNuevoAllRecipiente', hora: 'idHorasMinutosNuevoAllRecipiente' }
   ];
 
+  var ES_UBICACIONES = 'precios.es_ubicaciones';
+  var ES_UBICACIONES_DEFECTO = [
+    { permiso: '16140', estado: 'Jalisco', municipio: 'Ojuelos de Jalisco' },
+    { permiso: '16385', estado: 'San Luis Potosí', municipio: 'Villa de Arriaga' },
+    { permiso: '16723', estado: 'Guanajuato', municipio: 'San Felipe' },
+    { permiso: '17331', estado: 'San Luis Potosí', municipio: 'Villa de Arriaga' },
+    { permiso: '17563', estado: 'Jalisco', municipio: 'Ojuelos de Jalisco' },
+    { permiso: '17590', estado: 'Jalisco', municipio: 'Ojuelos de Jalisco' },
+    { permiso: '17718', estado: 'Jalisco', municipio: 'Ojuelos de Jalisco' },
+    { permiso: '20517', estado: 'Guanajuato', municipio: 'San Felipe' }
+  ];
+
   // ---------- funciones puras (probadas en test/precios-cne.test.js) ----------
 
   function norm(s) {
@@ -137,6 +149,64 @@
     if (hallados.length !== 1) return null;
     var v = mapa.get(hallados[0]);
     return { estado: v.estado, municipio: v.municipio };
+  }
+
+  function ubicacionesEs() {
+    var v;
+    try {
+      if (ET && ET.config && ET.config.valor) v = ET.config.valor(ES_UBICACIONES, ES_UBICACIONES_DEFECTO);
+      else if (ET && ET.store) v = ET.store.get(ES_UBICACIONES, ES_UBICACIONES_DEFECTO);
+    } catch (e) {}
+    return Array.isArray(v) ? v : ES_UBICACIONES_DEFECTO;
+  }
+
+  // Acepta el número del permiso (16140) o el código completo (LP/16140/EXP/ES/2016).
+  function coincidePermiso(valor, p) {
+    var k = norm(valor).replace(/^\/+|\/+$/g, '');
+    if (!k || !p) return false;
+    var vals = [];
+    if (typeof p === 'object') {
+      if (p.id != null) vals.push(String(p.id));
+      if (p.nombre) vals.push(String(p.nombre));
+    } else vals.push(String(p));
+    for (var i = 0; i < vals.length; i++) {
+      var v = norm(vals[i]);
+      if (!v) continue;
+      if (v === k || v.split('/').indexOf(k) >= 0) return true;
+    }
+    return false;
+  }
+
+  // Del nombre configurado (p. ej. "San Felipe Guanajuato") al municipio exacto del PDF.
+  function resolverUbicacion(mapa, estado, municipio) {
+    var p = precioDe(mapa, estado, municipio);
+    if (p) return { estado: p.estado, municipio: p.municipio };
+    var ek = estadoKey(estado), mk = muniKey(municipio);
+    if (!ek || !mk) return null;
+    var hallados = [];
+    mapa.forEach(function (v) {
+      if (estadoKey(v.estado) !== ek) return;
+      var k = muniKey(v.municipio);
+      if (k !== mk && mk.indexOf(k + ' ') !== 0 && k.indexOf(mk + ' ') !== 0) return;
+      var ck = clave(v.estado, v.municipio);
+      if (hallados.indexOf(ck) < 0) hallados.push(ck);
+    });
+    if (hallados.length !== 1) return null;
+    var f = mapa.get(hallados[0]);
+    return { estado: f.estado, municipio: f.municipio };
+  }
+
+  function ubicacionDePermiso(p, mapa, lista) {
+    var filas = Array.isArray(lista) ? lista : ubicacionesEs();
+    for (var i = 0; i < filas.length; i++) {
+      var f = filas[i];
+      if (!f || !coincidePermiso(f.permiso, p)) continue;
+      var u = resolverUbicacion(mapa, f.estado, f.municipio);
+      if (u) return u;
+      throw new Error('Precio CNE no encontrado para ' + (f.municipio || '') + ', ' + (f.estado || '') +
+        ' (permiso ' + f.permiso + ')');
+    }
+    return null;
   }
 
   function ubicacionEnJson(j, mapa) {
@@ -704,8 +774,9 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
     return '';
   }
 
-  async function preciosEs(mapa, j) {
-    var ubi = ubicacionEnJson(j, mapa);
+  async function preciosEs(mapa, j, permiso) {
+    var ubi = permiso ? ubicacionDePermiso(permiso, mapa) : null;
+    if (!ubi) ubi = ubicacionEnJson(j, mapa);
     if (!ubi) {
       var r = await fetch('/GasLP/Precios/RegistroPrecioES', { credentials: 'include' });
       if (!r.ok) throw new Error('RegistroPrecioES: HTTP ' + r.status);
@@ -722,7 +793,7 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
     var consulta = fechaHoraServidor(new Date());
     if (tipo === 'es') {
       var je = await listasPreciosEs(consulta);
-      return { j: je, precios: await preciosEs(mapa, je) };
+      return { j: je, precios: await preciosEs(mapa, je, p) };
     }
     return { j: await listasPrecios(consulta), precios: null };
   }
@@ -976,8 +1047,23 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
     document.getElementById('cne-bulk-send').addEventListener('click', enviarBulk);
   }
 
+  if (ET && ET.config && typeof ET.config.add === 'function') {
+    ET.config.add({
+      seccion: 'Precios CNE',
+      clave: ES_UBICACIONES,
+      etiqueta: 'Ubicaciones de estaciones (permiso, estado, municipio)',
+      tipo: 'lista',
+      defecto: ES_UBICACIONES_DEFECTO,
+      columnas: [
+        { clave: 'permiso', etiqueta: 'Permiso', ancho: '22%' },
+        { clave: 'estado', etiqueta: 'Estado', ancho: '34%' },
+        { clave: 'municipio', etiqueta: 'Municipio', ancho: '44%' }
+      ]
+    });
+  }
+
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { norm: norm, estadoKey: estadoKey, muniKey: muniKey, clave: clave, num: num, parseCneItems: parseCneItems, mapaCne: mapaCne, precioDe: precioDe, fechaPdf: fechaPdf, llenarTabla: llenarTabla, planPermiso: planPermiso, planEs: planEs, tipoPermiso: tipoPermiso, ubicacionEnJson: ubicacionEnJson, ubicacionEnDoc: ubicacionEnDoc };
+    module.exports = { norm: norm, estadoKey: estadoKey, muniKey: muniKey, clave: clave, num: num, parseCneItems: parseCneItems, mapaCne: mapaCne, precioDe: precioDe, fechaPdf: fechaPdf, llenarTabla: llenarTabla, planPermiso: planPermiso, planEs: planEs, tipoPermiso: tipoPermiso, ubicacionEnJson: ubicacionEnJson, ubicacionEnDoc: ubicacionEnDoc, ES_UBICACIONES_DEFECTO: ES_UBICACIONES_DEFECTO, coincidePermiso: coincidePermiso, resolverUbicacion: resolverUbicacion, ubicacionDePermiso: ubicacionDePermiso };
   }
 
   if (typeof document !== 'undefined') {

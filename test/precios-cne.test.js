@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
 const api = require('../src/60-precios-cne.js');
-const { norm, estadoKey, muniKey, clave, num, parseCneItems, mapaCne, precioDe, fechaPdf, llenarTabla, planPermiso, planEs, tipoPermiso, ubicacionEnJson, ubicacionEnDoc } = api;
+const { norm, estadoKey, muniKey, clave, num, parseCneItems, mapaCne, precioDe, fechaPdf, llenarTabla, planPermiso, planEs, tipoPermiso, ubicacionEnJson, ubicacionEnDoc, ES_UBICACIONES_DEFECTO, coincidePermiso, resolverUbicacion, ubicacionDePermiso } = api;
 
 const item = (str, x, y) => ({ str, transform: [1, 0, 0, 1, x, y] });
 
@@ -306,6 +306,45 @@ test('ubicacionEnJson y ubicacionEnDoc ubican la estación para el PDF', () => {
   assert.deepEqual(ubicacionEnDoc(doc, mapa), { estado: 'JALISCO', municipio: 'GUADALAJARA' });
   const doc2 = new JSDOM('<div><span id="lblEstado">Jalisco</span><span id="lblMunicipio">Ojuelos de Jalisco</span></div>').window.document;
   assert.deepEqual(ubicacionEnDoc(doc2, mapa), { estado: 'JALISCO', municipio: 'OJUELOS DE JALISCO' });
+});
+
+test('mapeo de estaciones ubica el permiso en el PDF de la CNE', () => {
+  const mapa = mapaCne([
+    { region: 1, estado: 'JALISCO', municipio: 'OJUELOS DE JALISCO', kg: 21.84, litro: 11.79 },
+    { region: 2, estado: 'SAN LUIS POTOSI', municipio: 'VILLA DE ARRIAGA', kg: 21.70, litro: 11.70 },
+    { region: 3, estado: 'GUANAJUATO', municipio: 'SAN FELIPE', kg: 21.50, litro: 11.60 }
+  ]);
+  assert.equal(ES_UBICACIONES_DEFECTO.length, 8);
+  assert.equal(coincidePermiso('16140', { id: 2846, nombre: 'LP/16140/EXP/ES/2016' }), true);
+  assert.equal(coincidePermiso('16140', { id: 2846, nombre: 'LP/161400/EXP/ES/2016' }), false);
+  assert.equal(coincidePermiso('LP/16140/EXP/ES/2016', { id: 2846, nombre: 'LP/16140/EXP/ES/2016' }), true);
+  assert.equal(coincidePermiso('20517', { id: 999, nombre: 'H/20517/EXP/ES/2016' }), true);
+
+  assert.deepEqual(
+    ubicacionDePermiso({ id: 2846, nombre: 'LP/16140/EXP/ES/2016' }, mapa),
+    { estado: 'JALISCO', municipio: 'OJUELOS DE JALISCO' }
+  );
+  assert.deepEqual(
+    ubicacionDePermiso({ id: 1, nombre: 'LP/16723/EXP/ES/2016' }, mapa),
+    { estado: 'GUANAJUATO', municipio: 'SAN FELIPE' }
+  );
+  assert.deepEqual(
+    resolverUbicacion(mapa, 'Guanajuato', 'San Felipe Guanajuato'),
+    { estado: 'GUANAJUATO', municipio: 'SAN FELIPE' }
+  );
+  assert.deepEqual(
+    ubicacionDePermiso({ id: 1, nombre: 'LP/16723/EXP/ES/2016' }, mapa, [
+      { permiso: '16723', estado: 'Guanajuato', municipio: 'San Felipe Guanajuato' }
+    ]),
+    { estado: 'GUANAJUATO', municipio: 'SAN FELIPE' }
+  );
+  assert.equal(ubicacionDePermiso({ id: 1, nombre: 'LP/99999/EXP/ES/2016' }, mapa), null);
+  assert.throws(
+    () => ubicacionDePermiso({ id: 1, nombre: 'LP/16723/EXP/ES/2016' }, mapa, [
+      { permiso: '16723', estado: 'Guanajuato', municipio: 'Desconocido' }
+    ]),
+    /Precio CNE no encontrado/
+  );
 });
 
 test('planEs reprograma aunque el vigente conserve el precioNuevo anterior', () => {
