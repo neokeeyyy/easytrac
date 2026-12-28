@@ -102,6 +102,23 @@ test('los filtros por permiso vendedor comparan sin espacios y respetan el vacÃ
   assert.equal(acs.esCompraVisible(compra({ idEstatus: 0, permiso_Vendedor: 'LP/5621' }), 'solicitadas', cfg), false);
 });
 
+test('esCompraDelPermiso separa comprador y vendedor y tolera listas sin id', function () {
+  const c = { idComprador: '1295', idVendedor: '77', permiso_Vendedor: 'LP/77' };
+  assert.equal(acs.esCompraDelPermiso(c, { id: '1295' }, 'idComprador'), true);
+  assert.equal(acs.esCompraDelPermiso(c, { id: 1295 }, 'idComprador'), true);
+  assert.equal(acs.esCompraDelPermiso(c, { id: '999' }, 'idComprador'), false);
+  assert.equal(acs.esCompraDelPermiso(c, { id: '77' }, 'idVendedor'), true);
+  assert.equal(acs.esCompraDelPermiso(c, { id: '999' }, 'idVendedor'), false);
+  assert.equal(acs.esCompraDelPermiso(c, null, 'idComprador'), false);
+  assert.equal(acs.esCompraDelPermiso(c, null, 'idVendedor'), true);
+  /* Si el listado no trae el id, no se puede decidir: se deja pasar. */
+  assert.equal(acs.esCompraDelPermiso({}, { id: '1295' }, 'idComprador'), true);
+  /* Vendedor sin idVendedor: se compara el código visible. */
+  assert.equal(acs.esCompraDelPermiso({ permiso_Vendedor: ' LP/77 ' }, { id: '77', codigo: 'LP/77' }, 'idVendedor'), true);
+  assert.equal(acs.esCompraDelPermiso({ permiso_Vendedor: 'LP/88' }, { id: '77', codigo: 'LP/77' }, 'idVendedor'), false);
+  assert.equal(acs.esCompraDelPermiso({}, { id: '77', codigo: 'LP/77' }, 'idVendedor'), true);
+});
+
 test('un tipo de filtro desconocido o una compra nula no son visibles', function () {
   assert.equal(acs.esCompraVisible(compra(), 'otro', RANGO), false);
   assert.equal(acs.esCompraVisible(null, 'solicitadas', RANGO), false);

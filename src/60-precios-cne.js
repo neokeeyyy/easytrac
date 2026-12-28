@@ -151,20 +151,28 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
     return i && i.value ? i.value : '';
   }
 
-  async function listasPrecios(fecha) {
+  async function postJson(url, body) {
     var headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
     var t = csrf();
     if (t) headers.RequestVerificationToken = t;
-    var r = await fetch('/GasLP/Precios/GetListaPreciosXpermiso', {
+    var r = await fetch(url, {
       method: 'POST',
       headers: headers,
-      body: 'fecha=' + encodeURIComponent(fecha),
+      body: body,
       credentials: 'include'
     });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     var j = await r.json();
-    if (!j || !j.success) throw new Error((j && j.message) || 'La respuesta no trae success');
+    if (!j || !j.success) throw new Error((j && (j.mensaje || j.message)) || 'La respuesta no trae success');
     return j;
+  }
+
+  function listasPrecios(fecha) {
+    return postJson('/GasLP/Precios/GetListaPreciosXpermiso', 'fecha=' + encodeURIComponent(fecha));
+  }
+
+  function listasPreciosEs(fecha) {
+    return postJson('/GasLP/Precios/GetListaPreciosEstacionServicioXpermiso', 'fecha=' + encodeURIComponent(fecha));
   }
 
   async function urlPdf() {
@@ -281,17 +289,45 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
     };
   }
 
+  function mismoPrecio(a, b) {
+    var x = num(a), y = num(b);
+    return x != null && y != null && Math.abs(x - y) < 0.005;
+  }
+
+  function mismaUbi(a, b) {
+    if (a.idEstado && b.idEstado && String(a.idEstado) !== '0' && String(b.idEstado) !== '0') {
+      return String(a.idEstado) === String(b.idEstado) && String(a.idMunicipio) === String(b.idMunicipio) &&
+        String(a.idLocalidad) === String(b.idLocalidad);
+    }
+    return norm(a.estado) === norm(b.estado) && norm(a.municipio) === norm(b.municipio) &&
+      norm(a.localidad) === norm(b.localidad);
+  }
+
+  function cadenaPendiente(x, modo) {
+    var s = '|Entidad Federativa=' + x.estado + '|Municipio=' + x.municipio + '|Localidad=' + x.localidad;
+    if (modo === 'kg') s += '|Precio vigente por Kg=' + x.precio + '|Capacidad Kg=' + x.capacidadKg;
+    else s += '|Precio vigente por litro=' + x.precio;
+    return s + '|Precio Nuevo=' + x.precioNuevo + '|Fecha nuevo precio=' + x.fechaNuevoPrecio + ' ' + x.horaNuevoPrecio;
+  }
+
+  function nuevaCuenta() {
+    return { sinPrecio: 0, sinUbicacion: 0, yaPendiente: 0, igual: 0, reemplazar: 0 };
+  }
+
   // Arma los items de guardado de un permiso a partir de las listas vigentes.
+  // Los precios por aplicar se comparan: si ya coinciden se conservan; si difieren se borran y se programan de nuevo.
   function planPermiso(j, permiso, fmt, mapa) {
     var items = [], filas = [], faltan = [], cadena = '';
-    var cuenta = { sinPrecio: 0, sinUbicacion: 0, yaPendiente: 0, igual: 0 };
+    var borrar = [], cadenaBorrar = '';
+    var cuenta = nuevaCuenta();
     var listas = [
-      { nombre: 'listaPreciosVigentesAutoTanque', modo: 'litro' },
-      { nombre: 'listaPreciosVigentesRecipiente', modo: 'kg' }
+      { nombre: 'listaPreciosVigentesAutoTanque', pend: 'listaPreciosXaplicarAutoTanque', modo: 'litro' },
+      { nombre: 'listaPreciosVigentesRecipiente', pend: 'listaPreciosXaplicarRecipiente', modo: 'kg' }
     ];
     for (var li = 0; li < listas.length; li++) {
       var L = listas[li];
       var lista = Array.isArray(j[L.nombre]) ? j[L.nombre] : [];
+      var pendientes = Array.isArray(j[L.pend]) ? j[L.pend] : [];
       for (var ri = 0; ri < lista.length; ri++) {
         var row = lista[ri];
         if (!row.estado || !row.municipio) { cuenta.sinUbicacion++; continue; }
@@ -299,9 +335,20 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
         var nuevo = p ? (L.modo === 'kg' ? p.kg : p.litro) : null;
         if (nuevo == null || isNaN(nuevo)) { cuenta.sinPrecio++; faltan.push(row.estado + ' / ' + row.municipio); continue; }
         var txtNuevo = Number(nuevo).toFixed(2);
+        var conserva = false, borro = false;
+        for (var pi = 0; pi < pendientes.length; pi++) {
+          var pend = pendientes[pi];
+          if (!mismaUbi(pend, row)) continue;
+          if (mismoPrecio(pend.precioNuevo, nuevo)) { conserva = true; continue; }
+          borrar.push({ idPrecio: pend.idPrecio });
+          cadenaBorrar += cadenaPendiente(pend, L.modo);
+          borro = true;
+        }
+        if (borro) cuenta.reemplazar++;
         if (num(row.precioNuevo) > 0) { cuenta.yaPendiente++; continue; }
         var actual = num(row.precio);
         if (actual != null && Math.abs(actual - nuevo) < 0.005) { cuenta.igual++; continue; }
+        if (conserva) { cuenta.yaPendiente++; continue; }
         var item = {
           idPrecio: row.idPrecio,
           idPermiso: row.idPermiso ? row.idPermiso : permiso.id,
@@ -330,7 +377,54 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
         }
       }
     }
-    return { items: items, filas: filas, cadena: cadena, faltan: faltan, cuenta: cuenta };
+    return { items: items, filas: filas, cadena: cadena, borrar: borrar, cadenaBorrar: cadenaBorrar, faltan: faltan, cuenta: cuenta };
+  }
+
+  // Estaciones de servicio: un solo precio por vehículo (y otro por recipiente si aplica).
+  function planEs(j, permiso, fmt, precios) {
+    var items = [], filas = [], borrar = [], cadena = '', cadenaBorrar = '';
+    var cuenta = nuevaCuenta();
+    precios = precios || {};
+    var tipos = [
+      { etq: 'Vehiculo', vig: 'registroPrecioVigenteVehiculo', pend: 'listaPreciosXaplicarVehiculo', vehiculo: true, recipiente: false, precio: precios.vehiculo },
+      { etq: 'Recipiente', vig: 'registroPrecioVigenteRecipiente', pend: 'listaPreciosXaplicarRecipiente', vehiculo: false, recipiente: true, precio: precios.recipiente }
+    ];
+    for (var ti = 0; ti < tipos.length; ti++) {
+      var T = tipos[ti];
+      var vig = j[T.vig];
+      if (!vig || !vig.idPrecio) continue;
+      if (T.precio == null || isNaN(T.precio)) { cuenta.sinPrecio++; continue; }
+      var txtNuevo = Number(T.precio).toFixed(2);
+      var pendientes = Array.isArray(j[T.pend]) ? j[T.pend] : [];
+      var conserva = false, borro = false;
+      for (var pi = 0; pi < pendientes.length; pi++) {
+        var pend = pendientes[pi];
+        if (mismoPrecio(pend.precioNuevo, T.precio)) { conserva = true; continue; }
+        borrar.push({ idPrecio: pend.idPrecio });
+        cadenaBorrar += '|' + T.etq + '|Precio nuevo=' + pend.precioNuevo +
+          '|Fecha y hora de aplicación:' + pend.fechaNuevoPrecio + ' ' + pend.horaNuevoPrecio;
+        borro = true;
+      }
+      if (borro) cuenta.reemplazar++;
+      if (num(vig.precioNuevo) > 0) { cuenta.yaPendiente++; continue; }
+      var actual = num(vig.precio);
+      if (actual != null && Math.abs(actual - T.precio) < 0.005) { cuenta.igual++; continue; }
+      if (conserva) { cuenta.yaPendiente++; continue; }
+      items.push({
+        idPrecio: vig.idPrecio,
+        idEstatus: 2,
+        fechaRegistro: fmt.registro,
+        vehiculo: T.vehiculo,
+        recipiente: T.recipiente,
+        fechaNuevoPrecio: fmt.aplicaUS,
+        horaNuevoPrecio: fmt.hora,
+        precioNuevo: txtNuevo
+      });
+      filas.push({ estado: T.etq, municipio: T.etq, localidad: T.etq, actual: vig.precio, nuevo: txtNuevo, modo: T.vehiculo ? 'litro' : 'kg' });
+      cadena += '|' + T.etq + '|Precio Vigente=' + vig.precio + '|Precio nuevo=' + txtNuevo +
+        '|Fecha de aplicación=' + fmt.aplicaTxt + '|Hora de Aplicación=' + fmt.hora;
+    }
+    return { items: items, filas: filas, cadena: cadena, borrar: borrar, cadenaBorrar: cadenaBorrar, faltan: [], cuenta: cuenta };
   }
 
   // ---------- interfaz ----------
@@ -431,14 +525,40 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  function esPlanta(p) {
+  // Clasifica permisos de Gas LP: 'displa' (planta) o 'es' (estación); vacío si no aplica.
+  function tipoPermiso(p) {
     var act = norm(p.actividad || '');
     var mat = norm(p.materia || '');
     var cod = norm(p.nombre || '');
-    if (/ESTACION|EXPENDIO/.test(act) || /ESTACION|EXPENDIO/.test(cod)) return false;
-    var gas = mat.indexOf('GAS') >= 0 || /(^|\/)LP(\/|$)/.test(cod);
-    var planta = (act.indexOf('DISTRIBUCION') >= 0 && act.indexOf('PLANTA') >= 0) || (cod.indexOf('DIST') >= 0 && cod.indexOf('PLA') >= 0);
-    return gas && planta;
+    var gas = /(^|\s)(GAS LP|LP|H)(\s|$)/.test(mat) || /(^|\/)(LP|H)(\/|$)/.test(cod);
+    if (!gas) return '';
+    if (/EXPENDIO|ESTACION|CARBURACION/.test(act) || /\/EXP\/ES(\/|$)/.test(cod)) return 'es';
+    if (/DISTRIBUCION|PLANTA/.test(act) || /\/DIST\/PLA(\/|$)/.test(cod)) return 'displa';
+    return '';
+  }
+
+  async function leerRegistroEs() {
+    var r = await fetch('/GasLP/Precios/RegistroPrecioES', { credentials: 'include' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    var doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+    var max = doc.querySelector('#hdIdPrecioMaximo');
+    var dv = doc.querySelector('#hdDisplayVehiculo');
+    var dr = doc.querySelector('#hdDisplayRecipiente');
+    var precio = max ? num(max.value) : null;
+    var precios = {};
+    if (precio == null || isNaN(precio)) return precios;
+    if (dr && dr.value === 'normal' && !(dv && dv.value === 'normal')) precios.recipiente = precio;
+    else precios.vehiculo = precio;
+    return precios;
+  }
+
+  async function leerPermiso(p, tipo) {
+    var consulta = fechaHoraServidor(new Date());
+    if (tipo === 'es') {
+      var je = await listasPreciosEs(consulta);
+      return { j: je, precios: await leerRegistroEs() };
+    }
+    return { j: await listasPrecios(consulta), precios: null };
   }
 
   function permisoActivo() {
@@ -479,42 +599,56 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
     m.style.color = err ? '#C60C0E' : '#706F6F';
   }
 
+  function totalBulk() {
+    return bulkPlanes.reduce(function (n, x) {
+      if (!x.plan) return n;
+      return n + x.plan.items.length + x.plan.borrar.length;
+    }, 0);
+  }
+
   function renderBulk(fmt) {
     var box = document.getElementById('cne-bulk-list');
     if (!box) return;
-    var total = bulkPlanes.reduce(function (n, x) { return n + x.plan.items.length; }, 0);
+    var total = totalBulk();
     var html = '<table style="width:100%;border-collapse:collapse;font-size:11px">' +
       '<thead><tr><th style="text-align:left;border-bottom:1px solid #ccc">Permiso</th>' +
-      '<th style="text-align:right;border-bottom:1px solid #ccc">Filas</th>' +
+      '<th style="text-align:right;border-bottom:1px solid #ccc">Nuevos</th>' +
       '<th style="text-align:left;border-bottom:1px solid #ccc">Detalle</th></tr></thead><tbody>';
     bulkPlanes.forEach(function (x) {
       var p = x.permiso, plan = x.plan;
-      var det = plan.filas.slice(0, 4).map(function (f) {
-        return esc(f.municipio) + ' ' + esc(f.nuevo) + (f.modo === 'kg' ? ' kg' : ' L');
-      }).join('<br>');
-      if (plan.filas.length > 4) det += '<br>… +' + (plan.filas.length - 4);
-      if (!plan.items.length) {
-        var motivos = [];
-        if (plan.cuenta.sinPrecio) motivos.push(plan.cuenta.sinPrecio + ' sin precio');
-        if (plan.cuenta.sinUbicacion) motivos.push(plan.cuenta.sinUbicacion + ' sin ubicación');
-        det = 'Sin cambios' + (motivos.length ? ' · ' + motivos.join(' · ') : '');
+      var det;
+      if (x.error) {
+        det = '<span style="color:#C60C0E">Error: ' + esc(x.error) + '</span>';
       } else {
+        det = plan.filas.slice(0, 4).map(function (f) {
+          return esc(f.municipio) + ' ' + esc(f.nuevo) + (f.modo === 'kg' ? ' kg' : ' L');
+        }).join('<br>');
+        if (plan.filas.length > 4) det += '<br>… +' + (plan.filas.length - 4);
         var extra = [];
-        if (plan.cuenta.yaPendiente) extra.push(plan.cuenta.yaPendiente + ' ya por aplicar');
+        if (plan.cuenta.yaPendiente) extra.push(plan.cuenta.yaPendiente + ' ya programados iguales');
+        if (plan.cuenta.reemplazar) extra.push(plan.cuenta.reemplazar + ' reemplazados');
+        if (plan.borrar.length) extra.push(plan.borrar.length + ' por borrar');
         if (plan.cuenta.igual) extra.push(plan.cuenta.igual + ' igual');
+        if (plan.cuenta.sinPrecio) extra.push(plan.cuenta.sinPrecio + ' sin precio');
         if (plan.cuenta.sinUbicacion) extra.push(plan.cuenta.sinUbicacion + ' sin ubicación');
-        if (extra.length) det += '<br><span style="color:#706F6F">' + extra.join(' · ') + '</span>';
+        if (!plan.items.length && !plan.borrar.length) det = 'Sin cambios';
+        if (extra.length) det += (det ? '<br>' : '') + '<span style="color:#706F6F">' + extra.join(' · ') + '</span>';
       }
-      html += '<tr><td style="padding:2px 0;border-bottom:1px solid #eee">' + esc(p.nombre) + '</td>' +
-        '<td style="text-align:right;border-bottom:1px solid #eee">' + plan.items.length + '</td>' +
+      html += '<tr><td style="padding:2px 0;border-bottom:1px solid #eee">' + esc(p.nombre) +
+        (x.tipo ? ' <span style="color:#706F6F">' + x.tipo + '</span>' : '') + '</td>' +
+        '<td style="text-align:right;border-bottom:1px solid #eee">' + (x.error ? '—' : plan.items.length) + '</td>' +
         '<td style="border-bottom:1px solid #eee">' + det + '</td></tr>';
     });
     html += '</tbody></table>';
-    if (!bulkPlanes.length) html = '<div style="font-size:12px">No hay permisos de Distribución/Planta.</div>';
+    if (!bulkPlanes.length) html = '<div style="font-size:12px">No hay permisos de Gas LP en la tabla.</div>';
     box.innerHTML = html;
     var btn = document.getElementById('cne-bulk-send');
     if (btn) btn.style.display = total ? 'block' : 'none';
-    decirBulk('Revisados ' + bulkPlanes.length + ' permisos · ' + total + ' precios · ' + fmt.aplicaTxt + ' ' + fmt.hora);
+    decirBulk('Revisados ' + bulkPlanes.length + ' permisos · ' + total + ' cambios · ' + fmt.aplicaTxt + ' ' + fmt.hora);
+  }
+
+  function planDe(x, estado, fmt) {
+    return x.tipo === 'es' ? planEs(estado.j, x.permiso, fmt, estado.precios) : planPermiso(estado.j, x.permiso, fmt, bulkMapa);
   }
 
   async function revisarBulk() {
@@ -530,19 +664,24 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
       if (!filas.length) throw new Error('El PDF no devolvió filas con precio');
       bulkMapa = mapaCne(filas);
       var todos = await listaPermisos();
-      var permisos = todos.filter(esPlanta);
-      if (!permisos.length) throw new Error('No hay permisos de Distribución/Planta en la tabla');
+      var permisos = todos.map(function (p) { return { p: p, tipo: tipoPermiso(p) }; })
+        .filter(function (x) { return x.tipo; });
+      if (!permisos.length) throw new Error('No hay permisos de Gas LP en la tabla');
       var origen = permisoActivo();
       var fmt = formatoFecha(porDefecto());
-      var ahora = new Date();
-      var consulta = fechaTxt(ahora) + ' ' + horaLocal(ahora) + ':' + dos(ahora.getSeconds());
       try {
         for (var i = 0; i < permisos.length; i++) {
-          var p = permisos[i];
+          var p = permisos[i].p, tipo = permisos[i].tipo;
           decirBulk('Revisando ' + (p.nombre || p.id) + ' (' + (i + 1) + '/' + permisos.length + ')…');
-          await activaPermiso(p);
-          var j = await listasPrecios(consulta);
-          bulkPlanes.push({ permiso: p, plan: planPermiso(j, p, fmt, bulkMapa) });
+          try {
+            await activaPermiso(p);
+            var estado = await leerPermiso(p, tipo);
+            var plan = planDe({ tipo: tipo, permiso: p }, estado, fmt);
+            bulkPlanes.push({ permiso: p, tipo: tipo, plan: plan });
+          } catch (e) {
+            bulkPlanes.push({ permiso: p, tipo: tipo, error: e.message });
+            console.error(e);
+          }
         }
       } finally {
         var back = todos.find(function (x) { return x.nombre === origen; });
@@ -559,45 +698,73 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
     }
   }
 
+  async function postForm(url, body) {
+    var headers = { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' };
+    var t = csrf();
+    if (t) headers.RequestVerificationToken = t;
+    var res = await fetch(url, { method: 'POST', headers: headers, body: body, credentials: 'include' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    var out = await res.json();
+    if (!out || !out.success) throw new Error((out && (out.mensaje || out.message)) || 'sin success');
+    return out;
+  }
+
+  function esForm(items, cadena) {
+    var parts = [];
+    items.forEach(function (it, i) {
+      Object.keys(it).forEach(function (k) {
+        parts.push('datos[' + i + '][' + k + ']=' + encodeURIComponent(String(it[k])));
+      });
+    });
+    parts.push('cadenaAcuse=' + encodeURIComponent(cadena));
+    return parts.join('&');
+  }
+
+  async function aplicarPlan(tipo, plan) {
+    if (plan.items.length) {
+      if (tipo === 'es') {
+        await postForm('/GasLP/Precios/InsertaPreciosNuevosES', esForm(plan.items, plan.cadena));
+      } else {
+        await postForm('/GasLP/Precios/InsertaPreciosNuevos2',
+          'datos=' + encodeURIComponent(JSON.stringify(plan.items)) + '&cadenaAcuse=' + encodeURIComponent(plan.cadena));
+      }
+    }
+    if (plan.borrar.length) {
+      await postForm('/GasLP/Precios/DeletePreciosXaplicar2',
+        'datos=' + encodeURIComponent(JSON.stringify(plan.borrar)) + '&cadenaAcuse=' + encodeURIComponent(plan.cadenaBorrar));
+    }
+  }
+
   async function enviarBulk() {
     if (bulkCargando) return;
-    var total = bulkPlanes.reduce(function (n, x) { return n + x.plan.items.length; }, 0);
+    var total = totalBulk();
     if (!total) return;
     if (Date.now() - bulkVisto > 30 * 60e3) { decirBulk('La revisión tiene más de 30 min; vuelve a revisar.', true); return; }
     var fmt = formatoFecha(porDefecto());
-    if (!confirm('¿Enviar ' + total + ' precios a ' + bulkPlanes.length + ' permisos a las ' + fmt.aplicaTxt + ' ' + fmt.hora + '? No se pueden modificar después.')) return;
+    var enviables = bulkPlanes.filter(function (x) { return !x.error; });
+    var aBorrar = enviables.reduce(function (n, x) { return n + x.plan.borrar.length; }, 0);
+    if (!confirm('¿Programar ' + (total - aBorrar) + ' precios' + (aBorrar ? ' y reemplazar ' + aBorrar + ' ya programados' : '') +
+      ' en ' + enviables.length + ' permisos a las ' + fmt.aplicaTxt + ' ' + fmt.hora + '? No se pueden modificar después.')) return;
     var btn = document.getElementById('cne-bulk-send');
     bulkCargando = true;
     if (btn) btn.disabled = true;
-    var ahora = new Date();
-    var consulta = fechaTxt(ahora) + ' ' + horaLocal(ahora) + ':' + dos(ahora.getSeconds());
     var todos = [], origen = '';
-    var okPerm = 0, okFilas = 0, fallos = [];
+    var okPerm = 0, okFilas = 0, okBorrar = 0, fallos = [];
     try {
       todos = await listaPermisos();
       origen = permisoActivo();
-      for (var i = 0; i < bulkPlanes.length; i++) {
-        var p = bulkPlanes[i].permiso;
-        decirBulk('Enviando ' + (p.nombre || p.id) + ' (' + (i + 1) + '/' + bulkPlanes.length + ')…');
+      for (var i = 0; i < enviables.length; i++) {
+        var x = enviables[i], p = x.permiso;
+        decirBulk('Enviando ' + (p.nombre || p.id) + ' (' + (i + 1) + '/' + enviables.length + ')…');
         try {
           await activaPermiso(p);
-          var j = await listasPrecios(consulta);
-          var plan = planPermiso(j, p, fmt, bulkMapa);
-          if (!plan.items.length) { fallos.push((p.nombre || p.id) + ': sin cambios'); continue; }
-          var headers = { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' };
-          var t = csrf();
-          if (t) headers.RequestVerificationToken = t;
-          var res = await fetch('/GasLP/Precios/InsertaPreciosNuevos2', {
-            method: 'POST',
-            headers: headers,
-            body: 'datos=' + encodeURIComponent(JSON.stringify(plan.items)) + '&cadenaAcuse=' + encodeURIComponent(plan.cadena),
-            credentials: 'include'
-          });
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          var out = await res.json();
-          if (!out || !out.success) throw new Error((out && out.mensaje) || 'sin success');
+          var estado = await leerPermiso(p, x.tipo);
+          var plan = planDe(x, estado, fmt);
+          if (!plan.items.length && !plan.borrar.length) { fallos.push((p.nombre || p.id) + ': sin cambios'); continue; }
+          await aplicarPlan(x.tipo, plan);
           okPerm++;
           okFilas += plan.items.length;
+          okBorrar += plan.borrar.length;
         } catch (e) {
           fallos.push((p.nombre || p.id) + ': ' + e.message);
         }
@@ -606,13 +773,14 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
       decirBulk('Error: ' + e.message, true);
       console.error(e);
     } finally {
-      var back = todos.find(function (x) { return x.nombre === origen; });
+      var back = todos.find(function (y) { return y.nombre === origen; });
       if (back) { try { await activaPermiso(back); } catch (e) { console.error(e); } }
       bulkCargando = false;
       if (btn) btn.disabled = false;
     }
-    decirBulk('Enviado: ' + okPerm + ' permisos · ' + okFilas + ' precios' + (fallos.length ? ' · fallos: ' + fallos.join('; ') : ''), fallos.length > 0);
-    console.log('CNE bulk', { okPerm: okPerm, okFilas: okFilas, fallos: fallos });
+    decirBulk('Enviado: ' + okPerm + ' permisos · ' + okFilas + ' precios · ' + okBorrar + ' reemplazados' +
+      (fallos.length ? ' · fallos: ' + fallos.join('; ') : ''), fallos.length > 0);
+    console.log('CNE bulk', { okPerm: okPerm, okFilas: okFilas, okBorrar: okBorrar, fallos: fallos });
   }
 
   function iniciarBulk() {
@@ -620,8 +788,8 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
     if (document.getElementById('cne-bulk-run')) return;
     var panel = ET.ui.tab('precios-cne-bulk', 'Precios CNE', 61, 340);
     panel.innerHTML =
-      '<div style="font-size:12px;color:#706F6F;padding:2px 0">Actualiza todos los permisos de Distribución/Planta con la CNE.</div>' +
-      '<button id="cne-bulk-run" type="button" style="width:100%;border:0;background:#2EA836;color:#fff;padding:6px 14px;font:inherit;cursor:pointer;margin:4px 0">Revisar plantas</button>' +
+      '<div style="font-size:12px;color:#706F6F;padding:2px 0">Actualiza todos los permisos de Gas LP (planta y estación) con la CNE.</div>' +
+      '<button id="cne-bulk-run" type="button" style="width:100%;border:0;background:#2EA836;color:#fff;padding:6px 14px;font:inherit;cursor:pointer;margin:4px 0">Revisar permisos</button>' +
       '<div id="cne-bulk-msg" style="color:#706F6F;font-size:12px">Listo para revisar.</div>' +
       '<div id="cne-bulk-list" style="margin-top:6px"></div>' +
       '<button id="cne-bulk-send" type="button" style="display:none;width:100%;border:0;background:#C60C0E;color:#fff;padding:6px 14px;font:inherit;cursor:pointer;margin:6px 0">Confirmar y enviar</button>';
@@ -630,7 +798,7 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { norm: norm, estadoKey: estadoKey, muniKey: muniKey, clave: clave, num: num, parseCneItems: parseCneItems, mapaCne: mapaCne, precioDe: precioDe, fechaPdf: fechaPdf, llenarTabla: llenarTabla, planPermiso: planPermiso };
+    module.exports = { norm: norm, estadoKey: estadoKey, muniKey: muniKey, clave: clave, num: num, parseCneItems: parseCneItems, mapaCne: mapaCne, precioDe: precioDe, fechaPdf: fechaPdf, llenarTabla: llenarTabla, planPermiso: planPermiso, planEs: planEs, tipoPermiso: tipoPermiso };
   }
 
   if (typeof document !== 'undefined') {

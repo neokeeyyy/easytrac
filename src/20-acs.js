@@ -88,6 +88,20 @@
     if (cfg.PERMISO_FILTRO && String(compra && compra.permiso_Vendedor || '').trim() !== String(cfg.PERMISO_FILTRO).trim()) return false;
     return true;
   }
+  /* La compra pertenece al permiso activo en el rol indicado: comprador o vendedor. */
+  function esCompraDelPermiso(compra, permiso, campo) {
+    /* Sin permiso activo no se puede atribuir la compra al comprador: no cerrar/facturar. */
+    if (!permiso || !permiso.id) return campo !== 'idComprador';
+    var id = String(compra && compra[campo] || '').trim();
+    if (id) return id === String(permiso.id).trim();
+    /* Si la lista no trae el id del vendedor, se compara el código visible. */
+    if (campo === 'idVendedor') {
+      var codigo = String(permiso.codigo || permisoDeUrl(permiso.url) || '').trim().toUpperCase();
+      var texto = String(compra && compra.permiso_Vendedor || '').trim().toUpperCase();
+      return !codigo || !texto || texto === codigo;
+    }
+    return true;
+  }
   /* ¿Entra la compra en la lista `tipo`? Estatus + fecha (y permiso vendedor si hay filtro). */
   function esCompraVisible(compra, tipo, cfg) {
     cfg = cfg || CONFIG;
@@ -659,7 +673,9 @@
   }
 
   function moduloAceptar(permiso) {
-    return lote(listarAceptar, filtroSolicitadas, aceptarUna, 'Aceptando', 'Aceptar', permiso);
+    return lote(listarAceptar, function (f) {
+      return filtroSolicitadas(f) && esCompraDelPermiso(f, permiso, 'idVendedor');
+    }, aceptarUna, 'Aceptando', 'Aceptar', permiso);
   }
 
   /* ============ MÓDULO: DESPACHAR ============ */
@@ -745,7 +761,9 @@
   }
 
   function moduloDespachar(permiso) {
-    return lote(function () { return listarDespacho(permiso); }, filtroAceptadas, despacharUna, 'Despachando', 'Despachar', permiso);
+    return lote(function () { return listarDespacho(permiso); }, function (f) {
+      return filtroAceptadas(f) && esCompraDelPermiso(f, permiso, 'idVendedor');
+    }, despacharUna, 'Despachando', 'Despachar', permiso);
   }
 
   /* ============ MÓDULO: RECEPCIONAR (+ cierre EsCierre) ============ */
@@ -834,7 +852,9 @@
   }
 
   function moduloRecepcionar(permiso) {
-    return lote(listarRecepcion, filtroEnTransito, recepcionarConCierre, 'Recepcionando', 'Recepcionar', permiso);
+    return lote(listarRecepcion, function (it) {
+      return filtroEnTransito(it) && esCompraDelPermiso(it, permiso, 'idVendedor');
+    }, recepcionarConCierre, 'Recepcionando', 'Recepcionar', permiso);
   }
 
   /* ============ MÓDULO: LISTAR TODO ============ */
@@ -890,18 +910,20 @@
     if (tr) tr.classList.add(ok ? 'acs-factura-ok' : 'acs-fail');
   }
 
-  function comprasCerradas() {
+  function comprasCerradas(permiso) {
     return fetch('/GasLP/Compras/Index', { credentials: 'same-origin' })
       .then(function () { return apiPostDatos('/GasLP/Compras/GetRegistrosCompras', 'idEstatus=-1'); })
       .then(function (res) {
         var data = (res.json && res.json.data) || [];
         actualizarFiltroPermisos(data);
-        return data.filter(function (c) { return esCompraVisible(c, 'facturas'); });
+        return data.filter(function (c) {
+          return esCompraVisible(c, 'facturas') && esCompraDelPermiso(c, permiso, 'idComprador');
+        });
       });
   }
 
   function moduloFacturas(permiso) {
-    return comprasCerradas().then(function (cand) {
+    return comprasCerradas(permiso).then(function (cand) {
       return fetch('/GasLP/Facturas/Index', { credentials: 'same-origin' })
         .then(listarNodosFacturasTraspaso)
         .then(function (nodos) {
@@ -924,7 +946,7 @@
     var ok = 0;
     var sinVolumen = 0;
     function moduloDescarga(permiso) {
-      return comprasCerradas().then(function (cand) {
+      return comprasCerradas(permiso).then(function (cand) {
         cand = cand.filter(function (c) {
           if (clasificarFactura(c, null) === 'abierta') return false;
           /* Cerrada sin volumen entregado: no se ha recepcionado, no hay traspaso que imprimir. */
@@ -985,7 +1007,9 @@
     return apiPostDatos('/GasLP/Compras/GetRegistrosCompras', 'idEstatus=-2').then(function (res) {
       var data = (res.json && res.json.data) || [];
       actualizarFiltroPermisos(data);
-      var cand = data.filter(filtroCerrables);
+      var cand = data.filter(function (c) {
+        return filtroCerrables(c) && esCompraDelPermiso(c, permiso, 'idComprador');
+      });
       progAdd(cand.length);
       cand.forEach(function (c) { agregarCandidato(c, permiso); });
       progRender(cand.length ? 'Compra del dia ' + cand[0].fechaCompra + ' · ' + cand.length + ' pendiente' + (cand.length > 1 ? 's' : '') : 'Sin compras sin cerrar.');
@@ -1020,11 +1044,13 @@
     }).catch(function (e) { marcarFilaCierre(tr, e.message); progStep('ERROR · ' + c.codigoRegistro + ' · ' + e.message); return false; });
   }
 
-  function cerrarTodas() {
+  function cerrarTodas(permiso) {
     return apiPostDatos('/GasLP/Compras/GetRegistrosCompras', 'idEstatus=-1').then(function (res) {
       var data = (res.json && res.json.data) || [];
       actualizarFiltroPermisos(data);
-      var cand = data.filter(filtroCerrables);
+      var cand = data.filter(function (c) {
+        return filtroCerrables(c) && esCompraDelPermiso(c, permiso, 'idComprador');
+      });
       progAdd(cand.length);
       progRender('Cerrando ' + cand.length + '...');
       var ok = 0;
@@ -1207,20 +1233,32 @@
     progReset();
     var total = { cerradas: 0, formatos: 0 };
     var PASOS = [
-      ['Aceptar', function () { return lote(listarAceptar, filtroSolicitadas, aceptarUna, 'Aceptando'); }, '/GasLP/AceptarRechazarCompras/Index'],
-      ['Despachar', function () { return lote(function () { return listarDespacho(null); }, filtroAceptadas, despacharUna, 'Despachando'); }, '/GasLP/Despacho/Index'],
-      ['Recepcionar', function () { return lote(listarRecepcion, filtroEnTransito, recepcionarConCierre, 'Recepcionando'); }, '/GasLP/Recepcion/Index'],
+      ['Aceptar', function (permiso) {
+        return lote(listarAceptar, function (f) {
+          return filtroSolicitadas(f) && esCompraDelPermiso(f, permiso, 'idVendedor');
+        }, aceptarUna, 'Aceptando');
+      }, '/GasLP/AceptarRechazarCompras/Index'],
+      ['Despachar', function (permiso) {
+        return lote(function () { return listarDespacho(permiso); }, function (f) {
+          return filtroAceptadas(f) && esCompraDelPermiso(f, permiso, 'idVendedor');
+        }, despacharUna, 'Despachando');
+      }, '/GasLP/Despacho/Index'],
+      ['Recepcionar', function (permiso) {
+        return lote(listarRecepcion, function (it) {
+          return filtroEnTransito(it) && esCompraDelPermiso(it, permiso, 'idVendedor');
+        }, recepcionarConCierre, 'Recepcionando');
+      }, '/GasLP/Recepcion/Index'],
       ['Cerrar', cerrarTodas, '/GasLP/Compras/Index']
     ];
 
-    function pipeline() {
+    function pipeline(permiso) {
       var seq = Promise.resolve();
       PASOS.forEach(function (p) {
         seq = seq.then(function () {
           if (STOP) return;
           progRender(p[0] + '...');
           return fetch(p[2], { credentials: 'same-origin' })
-            .then(function () { return p[1](); })
+            .then(function () { return p[1](permiso); })
             .then(function (r) {
               if (r && r.cerradas) total.cerradas += r.cerradas;
               if (r && r.formatos) total.formatos += r.formatos;
@@ -1236,13 +1274,13 @@
       if (!STOP) progRender('Terminado' + (extra || '') + '. Cerradas: ' + total.cerradas + '. Formatos: ' + total.formatos + '.');
     }
 
-    if (!CONFIG.RECORRER_PERMISOS) return pipeline().then(function () { fin(); });
+    if (!CONFIG.RECORRER_PERMISOS) return pipeline(null).then(function () { fin(); });
     return obtenerPermisos().then(function (perms) {
-      if (!perms.length) return pipeline().then(function () { fin(); });
+      if (!perms.length) return pipeline(null).then(function () { fin(); });
       progRender('Permisos: ' + perms.map(function (p) { return p.id; }).join(', '));
       return secuencia(perms, function (p) {
         progRender('── Permiso ' + p.id + ' ──');
-        return cambiarPermiso(p).then(pipeline);
+        return cambiarPermiso(p).then(function () { return pipeline(p); });
       }).then(function () { fin(' (' + perms.length + ' permisos)'); });
     });
   }
@@ -1552,6 +1590,7 @@
     module.exports = {
       enRango: enRango,
       pasaFiltroPermiso: pasaFiltroPermiso,
+      esCompraDelPermiso: esCompraDelPermiso,
       esCompraVisible: esCompraVisible,
       filtroSolicitadas: filtroSolicitadas,
       filtroAceptadas: filtroAceptadas,

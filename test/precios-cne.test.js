@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
 const api = require('../src/60-precios-cne.js');
-const { norm, estadoKey, muniKey, clave, num, parseCneItems, mapaCne, precioDe, fechaPdf, llenarTabla, planPermiso } = api;
+const { norm, estadoKey, muniKey, clave, num, parseCneItems, mapaCne, precioDe, fechaPdf, llenarTabla, planPermiso, planEs, tipoPermiso } = api;
 
 const item = (str, x, y) => ({ str, transform: [1, 0, 0, 1, x, y] });
 
@@ -208,6 +208,76 @@ test('planPermiso omite filas sin ubicación, sin precio, ya pendientes o iguale
   const plan = planPermiso(j, permiso, fmt, mapa);
 
   assert.equal(plan.items.length, 0);
-  assert.deepEqual(plan.cuenta, { sinPrecio: 1, sinUbicacion: 1, yaPendiente: 1, igual: 1 });
+  assert.deepEqual(plan.cuenta, { sinPrecio: 1, sinUbicacion: 1, yaPendiente: 1, igual: 1, reemplazar: 0 });
   assert.deepEqual(plan.faltan, ['Jalisco / Desconocido']);
+});
+
+test('planPermiso conserva el programado igual y reemplaza el distinto', () => {
+  const mapa = new Map([[clave('Jalisco', 'Ojuelos de Jalisco'), { kg: 21.84, litro: 11.79 }]]);
+  const fmt = { aplicaTxt: '09/11/2026', aplicaUS: '2026-11-09', hora: '14:10', registro: '2026-11-09 13:00:00' };
+  const permiso = { id: 10, nombre: 'LP/1/DIST/PLA/2016' };
+  const vigente = {
+    idPrecio: 100, idPermiso: 10, estado: 'Jalisco', municipio: 'Ojuelos de Jalisco',
+    localidad: 'Ojuelos de Jalisco', idEstado: 14, idMunicipio: 62, idLocalidad: 1, precio: '11.09'
+  };
+  const igual = planPermiso({
+    listaPreciosVigentesAutoTanque: [vigente],
+    listaPreciosXaplicarAutoTanque: [{
+      idPrecio: 200, idPermiso: 10, estado: 'Jalisco', municipio: 'Ojuelos de Jalisco',
+      localidad: 'Ojuelos de Jalisco', idEstado: 14, idMunicipio: 62, idLocalidad: 1,
+      precio: '', precioNuevo: '11.79', fechaNuevoPrecio: '09/11/2026', horaNuevoPrecio: '14:10'
+    }]
+  }, permiso, fmt, mapa);
+  assert.equal(igual.items.length, 0);
+  assert.equal(igual.borrar.length, 0);
+  assert.equal(igual.cuenta.yaPendiente, 1);
+
+  const distinto = planPermiso({
+    listaPreciosVigentesAutoTanque: [vigente],
+    listaPreciosXaplicarAutoTanque: [{
+      idPrecio: 201, idPermiso: 10, estado: 'Jalisco', municipio: 'Ojuelos de Jalisco',
+      localidad: 'Ojuelos de Jalisco', idEstado: 14, idMunicipio: 62, idLocalidad: 1,
+      precio: '', precioNuevo: '12.50', fechaNuevoPrecio: '09/11/2026', horaNuevoPrecio: '14:10'
+    }]
+  }, permiso, fmt, mapa);
+  assert.equal(distinto.items.length, 1);
+  assert.deepEqual(distinto.borrar, [{ idPrecio: 201 }]);
+  assert.match(distinto.cadenaBorrar, /\|Precio Nuevo=12\.50\|Fecha nuevo precio=09\/11\/2026 14:10/);
+  assert.equal(distinto.cuenta.reemplazar, 1);
+});
+
+test('planEs programa vehículo y reemplaza el programado distinto', () => {
+  const fmt = { aplicaTxt: '28/12/2026', aplicaUS: '2026-12-28', hora: '12:22', registro: '2026-12-28 11:19:32' };
+  const permiso = { id: 2846, nombre: 'LP/16140/EXP/ES/2016' };
+  const base = {
+    registroPrecioVigenteVehiculo: { idPrecio: 16252807, precio: '11.93' },
+    listaPreciosXaplicarVehiculo: [{ idPrecio: 285993569, precioNuevo: '12.03', fechaNuevoPrecio: '28/12/2026', horaNuevoPrecio: '12:22' }],
+    registroPrecioVigenteRecipiente: null,
+    listaPreciosXaplicarRecipiente: []
+  };
+  const igual = planEs(base, permiso, fmt, { vehiculo: 12.03 });
+  assert.equal(igual.items.length, 0);
+  assert.equal(igual.borrar.length, 0);
+  assert.equal(igual.cuenta.yaPendiente, 1);
+
+  const distinto = planEs({
+    ...base,
+    listaPreciosXaplicarVehiculo: [{ idPrecio: 285993569, precioNuevo: '12.10', fechaNuevoPrecio: '28/12/2026', horaNuevoPrecio: '12:22' }]
+  }, permiso, fmt, { vehiculo: 12.03 });
+  assert.equal(distinto.items.length, 1);
+  assert.deepEqual(distinto.items[0], {
+    idPrecio: 16252807, idEstatus: 2, fechaRegistro: '2026-12-28 11:19:32',
+    vehiculo: true, recipiente: false, fechaNuevoPrecio: '2026-12-28', horaNuevoPrecio: '12:22', precioNuevo: '12.03'
+  });
+  assert.equal(distinto.cadena, '|Vehiculo|Precio Vigente=11.93|Precio nuevo=12.03|Fecha de aplicación=28/12/2026|Hora de Aplicación=12:22');
+  assert.deepEqual(distinto.borrar, [{ idPrecio: 285993569 }]);
+  assert.equal(distinto.cadenaBorrar, '|Vehiculo|Precio nuevo=12.10|Fecha y hora de aplicación:28/12/2026 12:22');
+  assert.equal(distinto.cuenta.reemplazar, 1);
+});
+
+test('tipoPermiso detecta Gas LP de planta y estación', () => {
+  assert.equal(tipoPermiso({ nombre: 'LP/14432/DIST/PLA/2016', materia: 'LP', actividad: 'Distribución' }), 'displa');
+  assert.equal(tipoPermiso({ nombre: 'LP/16140/EXP/ES/2016', materia: 'LP', actividad: 'Expendio' }), 'es');
+  assert.equal(tipoPermiso({ nombre: 'H/123/EXP/ES/2016', materia: 'H', actividad: 'Expendio' }), 'es');
+  assert.equal(tipoPermiso({ nombre: 'GAS/1/EXP/ES/2016', materia: 'GAS NATURAL', actividad: 'Expendio' }), '');
 });
