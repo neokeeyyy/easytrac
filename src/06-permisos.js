@@ -90,11 +90,37 @@
     }
   }
 
+  /* Código de permiso uniforme: mayúsculas y sin espacios alrededor de las diagonales. */
+  function formatoPermiso(valor) {
+    var txt = valor && typeof valor === 'object'
+      ? (valor.nombre || valor.codigo || valor.permiso || valor.id || '')
+      : valor;
+    var s = String(txt == null ? '' : txt).trim();
+    if (!s) return '';
+    return s.toUpperCase().replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ');
+  }
+
+  function numeroPermiso(valor) {
+    var partes = formatoPermiso(valor).split('/');
+    for (var i = 0; i < partes.length; i++) {
+      if (/^\d+$/.test(partes[i])) return partes[i];
+    }
+    return '';
+  }
+
+  /* Clave de agrupación: el número del permiso agrupa «16140» con «LP/16140/EXP/ES/2016». */
+  function clavePermiso(valor) {
+    return numeroPermiso(valor) || formatoPermiso(valor).replace(/[^A-Z0-9/]/g, '');
+  }
+
   ET.core = ET.core || {};
   ET.core.permisos = {
     escanearPermisos: escanearPermisos,
     permisosDeDocumento: permisosDeDocumento,
     permisoUrlPorId: permisoUrlPorId,
-    permisoDeUrl: permisoDeUrl
+    permisoDeUrl: permisoDeUrl,
+    formatoPermiso: formatoPermiso,
+    numeroPermiso: numeroPermiso,
+    clavePermiso: clavePermiso
   };
 })();

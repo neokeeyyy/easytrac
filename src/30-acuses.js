@@ -1200,28 +1200,56 @@ function partesFecha(f) {
     }
 
     function aplicarFiltro() {
-      $('#sa-lista').classList.toggle('sa-filtrando', !!String($('#sa-bus').value || '').trim());
+      const filtrando = !!String($('#sa-bus').value || '').trim();
+      $('#sa-lista').classList.toggle('sa-filtrando', filtrando);
       document.querySelectorAll('#sa-lista .sa-i').forEach(el => {
         const r = filas[+el.dataset.n];
         el.hidden = !(r && coincide(r));
+      });
+      document.querySelectorAll('#sa-lista details.sa-permiso').forEach(d => {
+        const tiene = Array.prototype.some.call(d.querySelectorAll('.sa-i'), el => !el.hidden);
+        d.hidden = !tiene;
+        if (filtrando && tiene) d.open = true;
       });
       actualizarCuenta();
       ocultarTip();
     }
 
     function render() {
-      const cuenta = {};
-      filas.forEach(r => { const g = etiquetaSubtipo(r); cuenta[g] = (cuenta[g] || 0) + 1; });
-      let grupo = '', html = '';
+      const core = ET.core && ET.core.permisos;
+      const grupos = [], porClave = {};
       filas.forEach(r => {
-        const g = etiquetaSubtipo(r);
-        if (g !== grupo) {
-          grupo = g;
-          html += '<div class="sa-grupo" role="presentation">' + esc(g) + '<span>' + cuenta[g] + '</span></div>';
+        let permiso = core && core.formatoPermiso ? core.formatoPermiso(r.perm) : String(r.perm || '').toUpperCase();
+        let clave = core && core.clavePermiso ? core.clavePermiso(permiso) : permiso;
+        clave = clave || 'SIN PERMISO';
+        if (!porClave[clave]) {
+          porClave[clave] = { permiso: permiso || 'Sin permiso', items: [] };
+          grupos.push(porClave[clave]);
+        } else if (/^\d+$/.test(porClave[clave].permiso) && permiso.indexOf('/') !== -1) {
+          porClave[clave].permiso = permiso;
         }
-        html += '<div class="sa-i' + (r.dup ? ' sa-dup' : '') + (r.error ? ' sa-err' : '') +
-          '" role="option" tabindex="-1" data-n="' + r.n + '" aria-selected="' + sel.has(r.n) + '">' +
-          esc(labelDe(r)) + '</div>';
+        porClave[clave].items.push(r);
+      });
+      let html = '';
+      grupos.forEach(g => {
+        const cuenta = {};
+        g.items.forEach(r => { const k = etiquetaSubtipo(r); cuenta[k] = (cuenta[k] || 0) + 1; });
+        html += '<details class="sa-permiso et-tree-node" data-permiso="' + esc(g.permiso) + '">' +
+          '<summary><span>Permiso ' + esc(g.permiso) + '</span>' +
+          '<span class="sa-permiso-meta">' + g.items.length + ' acuse(s)</span></summary>' +
+          '<div class="sa-permiso-body">';
+        let grupo = '';
+        g.items.forEach(r => {
+          const k = etiquetaSubtipo(r);
+          if (k !== grupo) {
+            grupo = k;
+            html += '<div class="sa-grupo" role="presentation">' + esc(k) + '<span>' + cuenta[k] + '</span></div>';
+          }
+          html += '<div class="sa-i' + (r.dup ? ' sa-dup' : '') + (r.error ? ' sa-err' : '') +
+            '" role="option" tabindex="-1" data-n="' + r.n + '" aria-selected="' + sel.has(r.n) + '">' +
+            esc(labelDe(r)) + '</div>';
+        });
+        html += '</div></details>';
       });
       $('#sa-lista').innerHTML = html;
       pintarSel();
@@ -1244,6 +1272,8 @@ function partesFecha(f) {
     function enfocar(n) {
       const row = $('#sa-lista').querySelector('.sa-i[data-n="' + n + '"]');
       if (!row) return;
+      const det = row.closest('details');
+      if (det) det.open = true;
       foco = n; row.focus();
       if (typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' });
       pintarSel();
@@ -1747,6 +1777,16 @@ function partesFecha(f) {
       #sa-panel .sa-grupo{padding:6px 6px 2px;font-size:10px;line-height:1.3;color:#706F6F;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid #e5e5e5}
       #sa-panel .sa-grupo span{float:right}
       #sa-lista.sa-filtrando .sa-grupo{display:none}
+      #sa-panel .sa-permiso{border-bottom:1px solid #e5e5e5}
+      #sa-panel .sa-permiso[hidden]{display:none}
+      #sa-panel .sa-permiso>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;padding:6px;font:400 12px/1.3 var(--ui-font);color:#333;background:#f5f5f5;outline:none}
+      #sa-panel .sa-permiso>summary::-webkit-details-marker{display:none}
+      #sa-panel .sa-permiso>summary::before{content:"\\25B8";color:#706F6F}
+      #sa-panel .sa-permiso[open]>summary::before{content:"\\25BE"}
+      #sa-panel .sa-permiso>summary:hover{background:#e5e5e5}
+      #sa-panel .sa-permiso>summary:focus{outline:1px solid #66afe9}
+      #sa-panel .sa-permiso-meta{margin-left:auto;color:#706F6F;font-size:11px}
+      #sa-panel .sa-permiso-body{padding-left:6px}
       #sa-panel .sa-avisos{font-size:10px;line-height:1.35;color:#C60C0E;margin-top:3px;max-height:72px;overflow:auto}
       #sa-panel .sa-avisos[hidden]{display:none}
       #sa-panel .sa-st{font-size:10px;line-height:1.3;color:#706F6F;min-height:13px;margin-top:3px;word-break:break-word}

@@ -197,7 +197,154 @@
     return html + '</div>';
   }
 
+  function esListaArbol(c) {
+    if (c.modo === 'arbol') return true;
+    if (c.modo) return false;
+    return columnasLista(c).some(function (col) { return col.clave === 'permiso'; });
+  }
+
+  function formatoPermiso(v) {
+    var core = ET && ET.core && ET.core.permisos;
+    if (core && core.formatoPermiso) return core.formatoPermiso(v);
+    return String(v == null ? '' : v).trim().toUpperCase().replace(/\s*\/\s*/g, '/');
+  }
+
+  function clavePermiso(v) {
+    var core = ET && ET.core && ET.core.permisos;
+    if (core && core.clavePermiso) return core.clavePermiso(v);
+    return formatoPermiso(v);
+  }
+
+  function agruparPorPermiso(c, datos) {
+    var grupos = [];
+    var porClave = {};
+    datos.forEach(function (fila, i) {
+      var valor = fila && fila.permiso ? formatoPermiso(fila.permiso) : '';
+      var clave = clavePermiso(valor) || 'SIN PERMISO';
+      if (!porClave[clave]) {
+        porClave[clave] = { clave: clave, permiso: valor || 'Sin permiso', items: [] };
+        grupos.push(porClave[clave]);
+      } else if (/^\d+$/.test(porClave[clave].permiso) && valor.indexOf('/') !== -1) {
+        porClave[clave].permiso = valor;
+      }
+      porClave[clave].items.push({ fila: fila, i: i });
+    });
+    return grupos;
+  }
+
+  function botonArbol(c, accion, i, texto, aria) {
+    return '<button type="button" class="etcfg-boton' + (accion === 'borrar' ? ' etcfg-peligro' : '') +
+      '" data-lista-' + accion + '="' + esc(c.clave) + '" data-fila="' + i + '" aria-label="' + esc(aria) + '">' +
+      esc(texto) + '</button>';
+  }
+
+  function arbolListaHtml(c) {
+    var cols = columnasLista(c);
+    var st = estadoLista(c);
+    var id = 'cfg-' + c.clave.replace(/[^a-z0-9]+/gi, '-');
+    if (!st.datos.length) {
+      return '<p class="etcfg-vacio">Sin filas. Usa «Añadir».</p>';
+    }
+    var html = '<div class="et-tree" role="tree" aria-labelledby="' + id + '-lbl">';
+    agruparPorPermiso(c, st.datos).forEach(function (g) {
+      html += '<details class="et-tree-node" data-permiso="' + esc(g.permiso) + '"><summary><span>Permiso ' + esc(g.permiso) + '</span>' +
+        '<span class="et-tree-meta">' + g.items.length + ' fila(s)</span></summary><div class="et-tree-body">';
+      g.items.forEach(function (it) {
+        var fila = it.fila || {};
+        html += '<form class="et-fields" data-cfg-fila="' + it.i + '" style="margin-bottom:8px">';
+        cols.forEach(function (col) {
+          var val = fila[col.clave] == null ? '' : String(fila[col.clave]);
+          html += '<div class="et-field"><span>' + esc(col.etiqueta || col.clave) + '</span>' +
+            '<div class="et-value">' + (val ? esc(val) : '—') + '</div></div>';
+        });
+        html += '</form><div style="display:flex;gap:6px;justify-content:flex-end;margin-bottom:10px">' +
+          botonArbol(c, 'editar', it.i, 'Editar', 'Editar la fila ' + (it.i + 1)) +
+          botonArbol(c, 'borrar', it.i, 'Eliminar', 'Eliminar la fila ' + (it.i + 1)) + '</div>';
+      });
+      html += '</div></details>';
+    });
+    return html + '</div>';
+  }
+
+  function abrirFormLista(c, idx) {
+    if (!ET.ui || !ET.ui.modal || !pane) return;
+    var cols = columnasLista(c), st = estadoLista(c);
+    var fila = idx >= 0 ? (st.datos[idx] || {}) : {};
+    var cuerpo = '<form class="et-fields" data-cfg-form>';
+    cols.forEach(function (col, j) {
+      var val = fila[col.clave] == null ? '' : String(fila[col.clave]);
+      var ph = col.clave === 'permiso' ? ' placeholder="16140 o LP/16140/EXP/ES/2016"' : '';
+      cuerpo += '<div class="et-field"><label for="cfg-m-' + c.clave.replace(/[^a-z0-9]+/gi, '-') + '-' + j + '">' +
+        esc(col.etiqueta || col.clave) + '</label><input id="cfg-m-' + c.clave.replace(/[^a-z0-9]+/gi, '-') + '-' + j +
+        '" type="text" data-cfg-campo="' + j + '" value="' + esc(val) + '"' + ph + '></div>';
+    });
+    cuerpo += '<p class="et-form-error" data-cfg-error role="alert"></p></form>';
+    var m = ET.ui.modal({
+      titulo: (idx >= 0 ? 'Editar' : 'Añadir') + ' · ' + c.etiqueta,
+      cuerpo: cuerpo,
+      pie: '<button type="button" data-cfg-cancelar>Cancelar</button>' +
+        '<button type="button" class="et-primary" data-cfg-guardar>Guardar</button>'
+    });
+    m.pie.querySelector('[data-cfg-cancelar]').addEventListener('click', m.cerrar);
+    m.pie.querySelector('[data-cfg-guardar]').addEventListener('click', function () {
+      var valores = {};
+      var error = m.cuerpo.querySelector('[data-cfg-error]');
+      var vacio = false;
+      cols.forEach(function (col, j) {
+        var inp = m.cuerpo.querySelector('[data-cfg-campo="' + j + '"]');
+        var valor = String(inp && inp.value != null ? inp.value : '').trim();
+        if (col.clave === 'permiso' || col.clave === 'origen') valor = formatoPermiso(valor);
+        if (!valor) vacio = true;
+        valores[col.clave] = valor;
+      });
+      if (!valores[cols[0].clave] || (c.clave === 'precios.es_ubicaciones' && vacio)) {
+        if (error) error.textContent = 'Completa los campos obligatorios.';
+        return;
+      }
+      if (idx >= 0) st.datos[idx] = valores;
+      else st.datos.push(valores);
+      guardarLista(c, st.datos);
+      st.editando = null;
+      m.cerrar();
+      refrescarLista(c);
+    });
+  }
+
+  function abrirBorrarLista(c, idx) {
+    var st = estadoLista(c);
+    var fila = st.datos[idx];
+    if (!fila) return;
+    if (!ET.ui || !ET.ui.modal || !pane) {
+      st.datos.splice(idx, 1);
+      guardarLista(c, st.datos);
+      refrescarLista(c);
+      return;
+    }
+    var cols = columnasLista(c);
+    var cuerpo = '<form class="et-fields" data-cfg-borrar>';
+    cols.forEach(function (col) {
+      var val = fila[col.clave] == null ? '' : String(fila[col.clave]);
+      cuerpo += '<div class="et-field"><span>' + esc(col.etiqueta || col.clave) + '</span>' +
+        '<div class="et-value">' + (val ? esc(val) : '—') + '</div></div>';
+    });
+    cuerpo += '</form><p class="et-form-error">Esta acción quita la fila de la configuración guardada.</p>';
+    var m = ET.ui.modal({
+      titulo: 'Eliminar fila',
+      cuerpo: cuerpo,
+      pie: '<button type="button" data-cfg-cancelar>Cancelar</button>' +
+        '<button type="button" class="et-danger" data-cfg-eliminar>Eliminar</button>'
+    });
+    m.pie.querySelector('[data-cfg-cancelar]').addEventListener('click', m.cerrar);
+    m.pie.querySelector('[data-cfg-eliminar]').addEventListener('click', function () {
+      st.datos.splice(idx, 1);
+      guardarLista(c, st.datos);
+      m.cerrar();
+      refrescarLista(c);
+    });
+  }
+
   function cuerpoLista(c) {
+    if (esListaArbol(c)) return arbolListaHtml(c);
     return c.modo === 'tarjetas' ? tarjetasListaHtml(c) : tablaListaHtml(c);
   }
 
@@ -283,8 +430,14 @@
       el.getAttribute('data-lista-borrar') || el.getAttribute('data-lista-si') || el.getAttribute('data-lista-no');
     var c = porClave[clave];
     if (!c) return;
-    var st = estadoLista(c);
     var f = +el.getAttribute('data-fila');
+    if (esListaArbol(c)) {
+      if (el.hasAttribute('data-lista-add')) abrirFormLista(c, -1);
+      else if (el.hasAttribute('data-lista-editar')) abrirFormLista(c, f);
+      else if (el.hasAttribute('data-lista-borrar')) abrirBorrarLista(c, f);
+      return;
+    }
+    var st = estadoLista(c);
     if (el.hasAttribute('data-lista-add')) {
       st.datos.push({});
       st.confirmar = -1;

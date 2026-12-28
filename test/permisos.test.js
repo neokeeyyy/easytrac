@@ -74,6 +74,16 @@ test('escanearPermisos devuelve el código visible (LP/…) junto al id interno'
   }
 });
 
+test('formatoPermiso normaliza mayúsculas y espacios alrededor de las diagonales', function () {
+  const { formatoPermiso, numeroPermiso, clavePermiso } = ET.core.permisos;
+  assert.equal(formatoPermiso(' lp / 16140 / exp / es / 2016 '), 'LP/16140/EXP/ES/2016');
+  assert.equal(formatoPermiso({ nombre: 'LP/16140/exp/es/2016' }), 'LP/16140/EXP/ES/2016');
+  assert.equal(formatoPermiso('   '), '');
+  assert.equal(numeroPermiso('LP/16140/EXP/ES/2016'), '16140');
+  assert.equal(numeroPermiso('16140'), '16140');
+  assert.equal(clavePermiso('16140'), clavePermiso('LP/16140/EXP/ES/2016'));
+});
+
 test('sin DOMParser escanearPermisos sigue sacando los ids por regex', function () {
   const prev = globalThis.DOMParser;
   globalThis.DOMParser = undefined;

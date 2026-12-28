@@ -63,6 +63,42 @@
     'transition:margin-right 200ms var(--shub-ease);}' +
     '@media (prefers-reduced-motion:reduce){#shub-root,.shub-pane.on,#shub-root button,.shub-tab,body .content-wrapper,' +
     'body .right-side,body .main-footer,body .main-header .navbar{transition:none;animation:none;}}' +
+    /* Ventana emergente con fondo oscurecido y árboles colapsables. */
+    '.et-modal-back{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:16px;}' +
+    '.et-modal{width:min(680px,100%);max-height:90vh;display:flex;flex-direction:column;background:var(--ui-bg);border:1px solid var(--ui-border-strong);color:var(--ui-fg);font:400 14px/1.43 var(--ui-font);box-shadow:0 8px 32px rgba(0,0,0,.2);}' +
+    '.et-modal *{box-sizing:border-box;}' +
+    '.et-modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-bottom:1px solid var(--ui-border);}' +
+    '.et-modal-head strong{font-weight:400;font-size:14px;overflow-wrap:anywhere;}' +
+    '.et-modal-x{width:28px;height:28px;padding:0;border:1px solid var(--ui-border-input);background:var(--ui-bg);color:var(--ui-muted);font:inherit;cursor:pointer;}' +
+    '.et-modal-x:hover{background:var(--ui-border);color:var(--ui-fg);}' +
+    '.et-modal-body{padding:12px;overflow:auto;min-height:0;flex:1;}' +
+    '.et-modal-foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid var(--ui-border);}' +
+    '.et-modal-foot button{padding:7px 12px;border:1px solid var(--ui-border-input);background:var(--ui-bg);color:var(--ui-fg);font:inherit;font-size:13px;cursor:pointer;}' +
+    '.et-modal-foot button:hover{background:var(--ui-border);}' +
+    '.et-modal-foot .et-primary{background:var(--ui-primary);border-color:var(--ui-primary);color:#fff;}' +
+    '.et-modal-foot .et-primary:hover{background:var(--ui-primary-hover);}' +
+    '.et-modal-foot .et-danger{border-color:var(--ui-danger);color:var(--ui-danger);}' +
+    '.et-modal-foot .et-danger:hover{background:var(--ui-err-bg);}' +
+    '.et-tree{display:grid;gap:8px;}' +
+    '.et-tree>details{border:1px solid var(--ui-border);background:var(--ui-bg);}' +
+    '.et-tree>details>summary{list-style:none;cursor:pointer;padding:8px 10px;display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.35;}' +
+    '.et-tree>details>summary::-webkit-details-marker{display:none;}' +
+    '.et-tree>details>summary::before{content:"\\25B8";flex:0 0 auto;color:var(--ui-muted);}' +
+    '.et-tree>details[open]>summary::before{content:"\\25BE";}' +
+    '.et-tree>details>summary:hover{background:#f5f5f5;}' +
+    '.et-tree .et-tree-meta{margin-left:auto;color:var(--ui-muted);font-size:12px;text-align:right;}' +
+    '.et-tree-body{padding:10px;border-top:1px solid var(--ui-border);}' +
+    '.et-fields{display:grid;gap:8px;}' +
+    '.et-field{display:grid;grid-template-columns:minmax(96px,132px) minmax(0,1fr);gap:8px;align-items:center;font-size:13px;}' +
+    '.et-field>label,.et-field>span:first-child{color:var(--ui-muted);font-size:12px;}' +
+    '.et-field input,.et-field select,.et-field textarea{width:100%;min-width:0;padding:6px 7px;border:1px solid var(--ui-border-input);background:var(--ui-bg);color:var(--ui-fg);font:inherit;font-size:13px;}' +
+    '.et-field input[readonly],.et-field .et-value{padding:6px 7px;border:1px solid var(--ui-border);background:#f5f5f5;color:var(--ui-fg);min-width:0;overflow-wrap:anywhere;}' +
+    '.et-form-error{color:var(--ui-danger);font-size:12px;min-height:16px;}' +
+    '.et-modal .etbtn{padding:6px 10px;border:1px solid var(--ui-border-input);background:var(--ui-bg);color:var(--ui-fg);font:inherit;font-size:13px;cursor:pointer;}' +
+    '.et-modal .etbtn:hover{background:var(--ui-border);}' +
+    '.et-modal .etbtn.et-danger{border-color:var(--ui-danger);color:var(--ui-danger);}' +
+    '.et-modal .etbtn.et-primary{background:var(--ui-primary);border-color:var(--ui-primary);color:#fff;}' +
+    '@media (prefers-reduced-motion:reduce){.et-modal,.et-tree>details{transition:none;animation:none;}}' +
     /* jQuery UI sets its own z-index inline; only !important wins here. */
     '#ui-datepicker-div{z-index:2147483647 !important;}';
 
@@ -219,11 +255,71 @@
     return b;
   }
 
+  var modalAbiertos = [];
+  function modal(opts) {
+    opts = opts || {};
+    if (!root) crear();
+    var antes = document.activeElement;
+    var back = document.createElement('div');
+    back.className = 'et-modal-back';
+    var box = document.createElement('div');
+    box.className = 'et-modal';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    if (opts.ancho) box.style.width = 'min(' + opts.ancho + 'px,100%)';
+    var head = document.createElement('div');
+    head.className = 'et-modal-head';
+    var titulo = document.createElement('strong');
+    titulo.textContent = opts.titulo || '';
+    var x = document.createElement('button');
+    x.type = 'button'; x.className = 'et-modal-x'; x.textContent = '\u00D7'; x.setAttribute('aria-label', 'Cerrar');
+    head.appendChild(titulo); head.appendChild(x);
+    var cuerpo = document.createElement('div');
+    cuerpo.className = 'et-modal-body';
+    if (opts.cuerpo && opts.cuerpo.nodeType) cuerpo.appendChild(opts.cuerpo);
+    else cuerpo.innerHTML = opts.cuerpo || '';
+    var pie = document.createElement('div');
+    pie.className = 'et-modal-foot';
+    if (opts.pie && opts.pie.nodeType) pie.appendChild(opts.pie);
+    else pie.innerHTML = opts.pie || '';
+    box.appendChild(head); box.appendChild(cuerpo); box.appendChild(pie);
+    back.appendChild(box);
+    var cerrado = false;
+    function alTeclado(e) {
+      if (e.key === 'Escape' && modalAbiertos.length && modalAbiertos[modalAbiertos.length - 1] === cerradoObj) {
+        e.preventDefault();
+        cerrar();
+      }
+    }
+    function cerrar() {
+      if (cerrado) return;
+      cerrado = true;
+      document.removeEventListener('keydown', alTeclado);
+      var i = modalAbiertos.indexOf(cerradoObj);
+      if (i >= 0) modalAbiertos.splice(i, 1);
+      if (back.parentNode) back.parentNode.removeChild(back);
+      if (antes && typeof antes.focus === 'function') { try { antes.focus(); } catch (e) {} }
+      if (typeof opts.alCerrar === 'function') opts.alCerrar();
+    }
+    var cerradoObj = { cerrar: cerrar, el: box, cuerpo: cuerpo, pie: pie };
+    x.addEventListener('click', cerrar);
+    back.addEventListener('mousedown', function (e) {
+      if (e.target === back && opts.cerrarFondo !== false) cerrar();
+    });
+    document.addEventListener('keydown', alTeclado);
+    document.body.appendChild(back);
+    modalAbiertos.push(cerradoObj);
+    var foco = cuerpo.querySelector('input, select, textarea, button') || x;
+    setTimeout(function () { try { foco.focus(); } catch (e) {} }, 0);
+    return cerradoObj;
+  }
+
   ET.ui = ET.ui || {};
   ET.ui.tab = tab;
   ET.ui.pane = pane;
   ET.ui.engrane = engrane;
   ET.ui.activar = activar;
+  ET.ui.modal = modal;
   ET.ui.root = function () { return root; };
   ET.ui.style = function (css) {
     style();

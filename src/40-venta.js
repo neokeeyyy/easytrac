@@ -1098,18 +1098,34 @@
             cont.innerHTML = '';
             return;
         }
-        var html = '<div class="et-grid-wrap" style="max-height:30vh;margin-bottom:6px;overflow:auto">' +
-            '<table class="et-grid" style="font-size:12px"><thead><tr>' +
-            '<th>Estación</th><th>Permiso</th><th>Días</th><th>Traspasos</th>' +
-            '</tr></thead><tbody>';
+        var grupos = [], porClave = {};
         for (var i = 0; i < estacionesPegadas.length; i++) {
-            var e = estacionesPegadas[i];
-            html += '<tr><td>' + escHtml(e.nombre || '(sin nombre)') + '</td>' +
-                '<td>' + escHtml(e.permiso || '-') + '</td>' +
-                '<td>' + (e.ventas ? e.ventas.length : 0) + '</td>' +
-                '<td>' + (e.traspasos ? e.traspasos.length : 0) + '</td></tr>';
+            var est = estacionesPegadas[i];
+            var core = ET.core && ET.core.permisos;
+            var permiso = core && core.formatoPermiso ? core.formatoPermiso(est.permiso) : String(est.permiso || '').toUpperCase();
+            var clave = core && core.clavePermiso ? core.clavePermiso(permiso) : permiso;
+            clave = clave || 'SIN PERMISO';
+            if (!porClave[clave]) {
+                porClave[clave] = { permiso: permiso || 'Sin permiso', items: [] };
+                grupos.push(porClave[clave]);
+            }
+            porClave[clave].items.push(est);
         }
-        html += '</tbody></table></div>' +
+        var html = '<div class="et-tree" role="tree" style="max-height:30vh;overflow:auto;margin-bottom:6px">';
+        grupos.forEach(function (g) {
+            html += '<details class="et-tree-node"><summary><span>Permiso ' + escHtml(g.permiso) + '</span>' +
+                '<span class="et-tree-meta">' + g.items.length + ' estación(es)</span></summary><div class="et-tree-body">';
+            g.items.forEach(function (e) {
+                html += '<form class="et-fields" style="margin-bottom:8px">' +
+                    '<div class="et-field"><span>Estación</span><div class="et-value">' + escHtml(e.nombre || '(sin nombre)') + '</div></div>' +
+                    '<div class="et-field"><span>Permiso</span><div class="et-value">' + escHtml(g.permiso) + '</div></div>' +
+                    '<div class="et-field"><span>Días</span><div class="et-value">' + (e.ventas ? e.ventas.length : 0) + '</div></div>' +
+                    '<div class="et-field"><span>Traspasos</span><div class="et-value">' + (e.traspasos ? e.traspasos.length : 0) + '</div></div>' +
+                    '</form>';
+            });
+            html += '</div></details>';
+        });
+        html += '</div>' +
             '<button id="siretrac-venta-subir" type="button" style="width:100%;padding:7px 10px;' +
             'border:1px solid var(--ui-border-strong);background:var(--ui-primary);color:#fff;' +
             'border-radius:0;cursor:pointer;font:400 12px/1 var(--ui-font)">Subir todas las estaciones</button>';

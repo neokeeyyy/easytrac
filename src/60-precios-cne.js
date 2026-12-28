@@ -836,9 +836,15 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
     m.style.color = err ? '#C60C0E' : '#706F6F';
   }
 
+  function formatoDePermiso(p) {
+    var core = ET && ET.core && ET.core.permisos;
+    if (core && core.formatoPermiso) return core.formatoPermiso(p);
+    return String((p && (p.nombre || p.codigo || p.id)) || '').toUpperCase();
+  }
+
   function totalBulk() {
     return bulkPlanes.reduce(function (n, x) {
-      if (!x.plan) return n;
+      if (!x.plan || x.enviado) return n;
       return n + x.plan.items.length + x.plan.borrar.length;
     }, 0);
   }
@@ -846,6 +852,16 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
   function mxn(v) {
     var n = num(v);
     return n == null ? '—' : '$' + n.toFixed(2);
+  }
+
+  function camposFila(f) {
+    var fecha = f.situacion === 'sin precio' ? 'sin precio CNE' : (f.fecha || '—');
+    return '<form class="et-fields" data-cne-fila>' +
+      '<div class="et-field"><span>Lugar</span><div class="et-value">' + esc(f.municipio) + '</div></div>' +
+      '<div class="et-field"><span>Precio actual</span><div class="et-value">' + mxn(f.actual) + ' MXN</div></div>' +
+      '<div class="et-field"><span>Precio nuevo</span><div class="et-value">' + (f.nuevo == null ? '—' : mxn(f.nuevo) + ' MXN') + '</div></div>' +
+      '<div class="et-field"><span>Aplica</span><div class="et-value">' + esc(fecha) + '</div></div>' +
+      '</form>';
   }
 
   function renderBulk(fmt) {
@@ -860,41 +876,83 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
       reemplazos += x.plan.borrar.length;
     });
     var html = '';
-    bulkPlanes.forEach(function (x) {
+    if (!bulkPlanes.length) html = '<div class="et-form-error" style="color:var(--ui-muted)">No hay permisos de Gas LP en la tabla.</div>';
+    else html += '<div class="et-tree" role="tree">';
+    bulkPlanes.forEach(function (x, i) {
       var p = x.permiso, plan = x.plan;
       var tipo = x.tipo === 'es' ? 'Estación' : (x.tipo === 'displa' ? 'Planta' : '');
-      html += '<div style="margin-top:8px"><div style="font-size:11px;font-weight:600">' + esc(p.nombre) +
-        (tipo ? ' <span style="font-weight:400;color:#706F6F">· ' + tipo + '</span>' : '') + '</div>';
-      if (x.error) {
-        html += '<div style="color:#C60C0E;font-size:11px">Error: ' + esc(x.error) + '</div></div>';
-        return;
+      var meta = '';
+      if (x.error) meta = 'Error';
+      else if (plan) {
+        var n = plan.items.length, b = plan.borrar.length, igual = plan.cuenta.igual + plan.cuenta.yaPendiente;
+        meta = (n ? n + ' por programar' : '') + (b ? (meta ? ' · ' : '') + b + ' por reemplazar' : '') +
+          (igual ? (meta ? ' · ' : '') + igual + ' ya iguales' : '');
+        if (x.enviado) meta = 'Enviado';
       }
-      html += '<table style="width:100%;border-collapse:collapse;font-size:11px;margin-top:2px">' +
-        '<thead><tr>' +
-        '<th style="text-align:left;font-weight:400;color:#706F6F;border-bottom:1px solid #ddd">Lugar</th>' +
-        '<th style="text-align:right;font-weight:400;color:#706F6F;border-bottom:1px solid #ddd">Actual</th>' +
-        '<th style="text-align:right;font-weight:400;color:#706F6F;border-bottom:1px solid #ddd">Nuevo</th>' +
-        '<th style="text-align:left;font-weight:400;color:#706F6F;border-bottom:1px solid #ddd;padding-left:4px">Aplica</th>' +
-        '</tr></thead><tbody>';
-      plan.filas.forEach(function (f) {
-        var fecha = f.situacion === 'sin precio' ? 'sin precio CNE' : (f.fecha ? esc(f.fecha) : '—');
-        var color = f.situacion === 'igual' || f.situacion === 'programado' ? '#706F6F' : 'inherit';
-        html += '<tr style="color:' + color + '">' +
-          '<td style="padding:1px 0;border-bottom:1px solid #f0f0f0">' + esc(f.municipio) + '</td>' +
-          '<td style="text-align:right;border-bottom:1px solid #f0f0f0">' + mxn(f.actual) + '</td>' +
-          '<td style="text-align:right;border-bottom:1px solid #f0f0f0">' + (f.nuevo == null ? '—' : mxn(f.nuevo)) + '</td>' +
-          '<td style="padding-left:4px;border-bottom:1px solid #f0f0f0">' + fecha + '</td>' +
-          '</tr>';
-      });
-      html += '</tbody></table></div>';
+      if (!meta) meta = 'Sin cambios';
+      html += '<details class="et-tree-node"' + (x.error ? ' open' : '') + ' data-permiso="' + esc(formatoDePermiso(p)) + '">' +
+        '<summary><span>' + esc(formatoDePermiso(p)) + '</span>' +
+        (tipo ? '<span style="color:var(--ui-muted)">· ' + tipo + '</span>' : '') +
+        '<span class="et-tree-meta">' + esc(meta) + '</span></summary>' +
+        '<div class="et-tree-body">';
+      if (x.error) {
+        html += '<div class="et-form-error">Error: ' + esc(x.error) + '</div>';
+      } else {
+        plan.filas.forEach(function (f) {
+          html += camposFila(f);
+        });
+        if (!x.enviado && (plan.items.length || plan.borrar.length)) {
+          html += '<form class="et-fields" data-cne-accion="' + i + '">' +
+            '<div class="et-field"><span>Permiso</span><div class="et-value">' + esc(formatoDePermiso(p)) +
+              (tipo ? ' · ' + tipo : '') + '</div></div>' +
+            '<div class="et-field"><span>Acción</span><div class="et-value">' +
+              (plan.items.length ? 'Programar ' + plan.items.length + ' precio(s)' : '') +
+              (plan.items.length && plan.borrar.length ? ' y ' : '') +
+              (plan.borrar.length ? 'reemplazar ' + plan.borrar.length + ' programado(s)' : '') +
+              '</div></div>' +
+            '<div class="et-field"><span>Fecha de aplicación</span><div class="et-value">' + esc(fmt.aplicaTxt) + ' ' + esc(fmt.hora) + '</div></div>' +
+            '</form>' +
+            '<button type="button" class="etbtn" style="margin-top:8px;padding:6px 10px;border:1px solid var(--ui-border-input);background:var(--ui-bg);color:var(--ui-fg);font:inherit;font-size:13px;cursor:pointer" data-cne-enviar="' + i + '">Programar este permiso</button>';
+        }
+      }
+      html += '</div></details>';
     });
-    if (!bulkPlanes.length) html = '<div style="font-size:12px">No hay permisos de Gas LP en la tabla.</div>';
+    if (bulkPlanes.length) html += '</div>';
     box.innerHTML = html;
     var btn = document.getElementById('cne-bulk-send');
     if (btn) btn.style.display = total ? 'block' : 'none';
     decirBulk('Revisados ' + bulkPlanes.length + ' permisos · ' + nuevos + ' por programar' +
       (reemplazos ? ' · ' + reemplazos + ' por reemplazar' : '') +
       (iguales ? ' · ' + iguales + ' ya iguales' : '') + ' · MXN · ' + fmt.aplicaTxt + ' ' + fmt.hora);
+  }
+
+  function abrirEnvio(lista, fmt, titulo) {
+    if (!Array.isArray(lista) || !lista.length || !ET.ui || !ET.ui.modal) return;
+    var codigos = lista.map(function (x) { return formatoDePermiso(x.permiso); }).join(', ');
+    var items = lista.reduce(function (n, x) { return n + x.plan.items.length; }, 0);
+    var borrar = lista.reduce(function (n, x) { return n + x.plan.borrar.length; }, 0);
+    var cuerpo = '<form class="et-fields" data-cne-form>' +
+      '<div class="et-field"><label>Permiso</label><div class="et-value">' + esc(codigos) + '</div></div>' +
+      '<div class="et-field"><label>Acción</label><div class="et-value">' +
+        (items ? 'Programar ' + items + ' precio(s)' : '') + (items && borrar ? ' y ' : '') +
+        (borrar ? 'reemplazar ' + borrar + ' ya programado(s)' : '') + '</div></div>' +
+      '<div class="et-field"><label>Fecha de aplicación</label><div class="et-value">' + esc(fmt.aplicaTxt) + '</div></div>' +
+      '<div class="et-field"><label>Hora</label><div class="et-value">' + esc(fmt.hora) + '</div></div>' +
+      '<p class="et-form-error" data-cne-error></p>' +
+      '</form>';
+    var m = ET.ui.modal({
+      titulo: titulo || 'Confirmar envío',
+      cuerpo: cuerpo,
+      pie: '<button type="button" data-cne-cancelar>Cancelar</button>' +
+        '<button type="button" class="et-primary" data-cne-confirmar>Programar</button>',
+      alCerrar: function () {}
+    });
+    m.pie.querySelector('[data-cne-cancelar]').addEventListener('click', m.cerrar);
+    m.pie.querySelector('[data-cne-confirmar]').addEventListener('click', function () {
+      if (bulkCargando) return;
+      m.cerrar();
+      enviarLista(lista, fmt);
+    });
   }
 
   function planDe(x, estado, fmt) {
@@ -985,16 +1043,9 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
     }
   }
 
-  async function enviarBulk() {
+  async function enviarLista(lista, fmt) {
     if (bulkCargando) return;
-    var total = totalBulk();
-    if (!total) return;
-    if (Date.now() - bulkVisto > 30 * 60e3) { decirBulk('La revisión tiene más de 30 min; vuelve a revisar.', true); return; }
-    var fmt = formatoFecha(porDefecto());
-    var enviables = bulkPlanes.filter(function (x) { return !x.error; });
-    var aBorrar = enviables.reduce(function (n, x) { return n + x.plan.borrar.length; }, 0);
-    if (!confirm('¿Programar ' + (total - aBorrar) + ' precios' + (aBorrar ? ' y reemplazar ' + aBorrar + ' ya programados' : '') +
-      ' en ' + enviables.length + ' permisos a las ' + fmt.aplicaTxt + ' ' + fmt.hora + '? No se pueden modificar después.')) return;
+    if (!Array.isArray(lista) || !lista.length) return;
     var btn = document.getElementById('cne-bulk-send');
     bulkCargando = true;
     if (btn) btn.disabled = true;
@@ -1003,20 +1054,21 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
     try {
       todos = await listaPermisos();
       origen = permisoActivo();
-      for (var i = 0; i < enviables.length; i++) {
-        var x = enviables[i], p = x.permiso;
-        decirBulk('Enviando ' + (p.nombre || p.id) + ' (' + (i + 1) + '/' + enviables.length + ')…');
+      for (var i = 0; i < lista.length; i++) {
+        var x = lista[i], p = x.permiso;
+        decirBulk('Enviando ' + formatoDePermiso(p) + ' (' + (i + 1) + '/' + lista.length + ')…');
         try {
           await activaPermiso(p);
           var estado = await leerPermiso(p, x.tipo, bulkMapa);
           var plan = planDe(x, estado, fmt);
-          if (!plan.items.length && !plan.borrar.length) { fallos.push((p.nombre || p.id) + ': sin cambios'); continue; }
+          if (!plan.items.length && !plan.borrar.length) { fallos.push(formatoDePermiso(p) + ': sin cambios'); continue; }
           await aplicarPlan(x.tipo, plan);
+          x.enviado = true;
           okPerm++;
           okFilas += plan.items.length;
           okBorrar += plan.borrar.length;
         } catch (e) {
-          fallos.push((p.nombre || p.id) + ': ' + e.message);
+          fallos.push(formatoDePermiso(p) + ': ' + e.message);
         }
       }
     } catch (e) {
@@ -1028,23 +1080,45 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
       bulkCargando = false;
       if (btn) btn.disabled = false;
     }
+    renderBulk(fmt);
     decirBulk('Enviado: ' + okPerm + ' permisos · ' + okFilas + ' precios · ' + okBorrar + ' reemplazados' +
       (fallos.length ? ' · fallos: ' + fallos.join('; ') : ''), fallos.length > 0);
     console.log('CNE bulk', { okPerm: okPerm, okFilas: okFilas, okBorrar: okBorrar, fallos: fallos });
   }
 
+  function enviarBulk() {
+    if (bulkCargando) return;
+    var total = totalBulk();
+    if (!total) return;
+    if (Date.now() - bulkVisto > 30 * 60e3) { decirBulk('La revisión tiene más de 30 min; vuelve a revisar.', true); return; }
+    var fmt = formatoFecha(porDefecto());
+    var enviables = bulkPlanes.filter(function (x) {
+      return !x.error && !x.enviado && x.plan && (x.plan.items.length || x.plan.borrar.length);
+    });
+    if (!enviables.length) return;
+    abrirEnvio(enviables, fmt, 'Confirmar envío de ' + enviables.length + ' permiso(s)');
+  }
+
   function iniciarBulk() {
     if (typeof document === 'undefined' || !/\/OrdenDePedido\/Permisos/i.test(location.href)) return;
     if (document.getElementById('cne-bulk-run')) return;
-    var panel = ET.ui.tab('precios-cne-bulk', 'Precios CNE', 61, 340);
+    var panel = ET.ui.tab('precios-cne-bulk', 'Precios CNE', 61, 380);
     panel.innerHTML =
-      '<div style="font-size:12px;color:#706F6F;padding:2px 0">Actualiza todos los permisos de Gas LP (planta y estación) con la CNE.</div>' +
-      '<button id="cne-bulk-run" type="button" style="width:100%;border:0;background:#2EA836;color:#fff;padding:6px 14px;font:inherit;cursor:pointer;margin:4px 0">Revisar permisos</button>' +
-      '<div id="cne-bulk-msg" style="color:#706F6F;font-size:12px">Listo para revisar.</div>' +
-      '<div id="cne-bulk-list" style="margin-top:6px"></div>' +
-      '<button id="cne-bulk-send" type="button" style="display:none;width:100%;border:0;background:#C60C0E;color:#fff;padding:6px 14px;font:inherit;cursor:pointer;margin:6px 0">Confirmar y enviar</button>';
+      '<div style="font-size:12px;color:var(--ui-muted);padding:2px 0">Actualiza todos los permisos de Gas LP (planta y estación) con la CNE.</div>' +
+      '<button id="cne-bulk-run" type="button" style="width:100%;border:0;background:var(--ui-primary);color:#fff;padding:7px 14px;font:inherit;cursor:pointer;margin:4px 0">Revisar permisos</button>' +
+      '<div id="cne-bulk-msg" style="color:var(--ui-muted);font-size:12px">Listo para revisar.</div>' +
+      '<div id="cne-bulk-list" style="margin-top:8px"></div>' +
+      '<button id="cne-bulk-send" type="button" style="display:none;width:100%;border:0;background:var(--ui-danger);color:#fff;padding:7px 14px;font:inherit;cursor:pointer;margin:8px 0">Confirmar y enviar</button>';
     document.getElementById('cne-bulk-run').addEventListener('click', revisarBulk);
     document.getElementById('cne-bulk-send').addEventListener('click', enviarBulk);
+    document.getElementById('cne-bulk-list').addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('[data-cne-enviar]') : null;
+      if (!b) return;
+      var x = bulkPlanes[+b.getAttribute('data-cne-enviar')];
+      if (!x || !x.plan || bulkCargando) return;
+      if (Date.now() - bulkVisto > 30 * 60e3) { decirBulk('La revisión tiene más de 30 min; vuelve a revisar.', true); return; }
+      abrirEnvio([x], formatoFecha(porDefecto()), 'Programar permiso ' + formatoDePermiso(x.permiso));
+    });
   }
 
   if (ET && ET.config && typeof ET.config.add === 'function') {

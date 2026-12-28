@@ -216,6 +216,18 @@
       (estado.visto ? ' · ' + estado.visto : '');
   }
 
+  function formatoPermiso(v) {
+    var core = ET && ET.core && ET.core.permisos;
+    if (core && core.formatoPermiso) return core.formatoPermiso(v);
+    return String(v == null ? '' : v).trim().toUpperCase().replace(/\s*\/\s*/g, '/');
+  }
+
+  function clavePermiso(v) {
+    var core = ET && ET.core && ET.core.permisos;
+    if (core && core.clavePermiso) return core.clavePermiso(v);
+    return formatoPermiso(v);
+  }
+
   function pintarTabla() {
     var box = document.getElementById('cp-tabla');
     if (!box) return;
@@ -224,29 +236,37 @@
       box.innerHTML = '<div style="font-size:12px;color:var(--ui-muted,#706F6F)">Sin registros con este filtro.</div>';
       return;
     }
-    var html = '<table style="width:100%;border-collapse:collapse;font-size:11px;line-height:1.35">' +
-      '<thead><tr>' +
-      '<th style="text-align:left;border-bottom:1px solid var(--ui-border,#ccc)">Registro</th>' +
-      '<th style="text-align:left;border-bottom:1px solid var(--ui-border,#ccc)">Compra</th>' +
-      '<th style="text-align:left;border-bottom:1px solid var(--ui-border,#ccc)">Vendedor</th>' +
-      '<th style="text-align:right;border-bottom:1px solid var(--ui-border,#ccc)">Sol.</th>' +
-      '<th style="text-align:right;border-bottom:1px solid var(--ui-border,#ccc)">Ent.</th>' +
-      '<th style="text-align:right;border-bottom:1px solid var(--ui-border,#ccc)">$</th>' +
-      '<th style="text-align:left;border-bottom:1px solid var(--ui-border,#ccc)">Estado</th>' +
-      '</tr></thead><tbody>';
+    var grupos = [], porClave = {};
     filas.forEach(function (f) {
-      html += '<tr>' +
-        '<td style="border-bottom:1px solid var(--ui-border,#eee);white-space:nowrap">' + esc(f.registro) + '</td>' +
-        '<td style="border-bottom:1px solid var(--ui-border,#eee);white-space:nowrap">' + esc(f.fechaCompra) + '</td>' +
-        '<td style="border-bottom:1px solid var(--ui-border,#eee);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(f.vendedor) + '">' + esc(f.vendedor) + '</td>' +
-        '<td style="border-bottom:1px solid var(--ui-border,#eee);text-align:right">' + f.solicitado.toFixed(2) + '</td>' +
-        '<td style="border-bottom:1px solid var(--ui-border,#eee);text-align:right">' + f.entregado.toFixed(2) + '</td>' +
-        '<td style="border-bottom:1px solid var(--ui-border,#eee);text-align:right">' + f.precio.toFixed(2) + '</td>' +
-        '<td style="border-bottom:1px solid var(--ui-border,#eee);white-space:nowrap"><b>' + esc(f.estado) + '</b>' +
-        (f.transito ? ' <span style="font-size:10px">tránsito</span>' : '') + '</td>' +
-        '</tr>';
+      var valor = formatoPermiso(f.permiso);
+      var clave = clavePermiso(valor) || 'SIN PERMISO';
+      if (!porClave[clave]) {
+        porClave[clave] = { permiso: valor || 'Sin permiso', items: [] };
+        grupos.push(porClave[clave]);
+      }
+      porClave[clave].items.push(f);
     });
-    box.innerHTML = html + '</tbody></table>';
+    var html = '<div class="et-tree" role="tree">';
+    grupos.forEach(function (g) {
+      html += '<details class="et-tree-node"><summary><span>Permiso ' + esc(g.permiso) + '</span>' +
+        '<span class="et-tree-meta">' + g.items.length + ' registro(s)</span></summary><div class="et-tree-body">';
+      g.items.forEach(function (f) {
+        html += '<form class="et-fields" style="margin-bottom:8px">' +
+          '<div class="et-field"><span>Registro</span><div class="et-value">' + esc(f.registro) + '</div></div>' +
+          '<div class="et-field"><span>Compra</span><div class="et-value">' + esc(f.fechaCompra) + '</div></div>' +
+          '<div class="et-field"><span>Vendedor</span><div class="et-value">' + esc(f.vendedor) + '</div></div>' +
+          '<div class="et-field"><span>Solicitado</span><div class="et-value">' + f.solicitado.toFixed(2) + '</div></div>' +
+          '<div class="et-field"><span>Entregado</span><div class="et-value">' + f.entregado.toFixed(2) + '</div></div>' +
+          '<div class="et-field"><span>Precio</span><div class="et-value">' + f.precio.toFixed(2) + '</div></div>' +
+          '<div class="et-field"><span>Estado</span><div class="et-value">' + esc(f.estado) +
+          (f.transito ? ' · tránsito' : '') + '</div></div>' +
+          '<div class="et-field"><span>Permiso vendedor</span><div class="et-value">' +
+          (f.permisoVendedor ? esc(formatoPermiso(f.permisoVendedor)) : '—') + '</div></div>' +
+          '</form>';
+      });
+      html += '</div></details>';
+    });
+    box.innerHTML = html + '</div>';
   }
 
   function pintarFiltros() {

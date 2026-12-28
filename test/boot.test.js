@@ -87,6 +87,34 @@ test('el panel Ajustes reúne las opciones persistentes', async () => {
   expect(doc.querySelector('#acs-cfg-toggle')).toBeFalsy();
 });
 
+test('las listas con permiso se agrupan en árbol colapsable y editan en ventana emergente', async () => {
+  const win = await boot('https://siretrac.cne.gob.mx/GasLP/Compras/ListaRegistros');
+  const doc = win.document;
+  const caja = doc.querySelector('[data-lista="precios.es_ubicaciones"]');
+  expect(caja).toBeTruthy();
+  expect(caja.querySelector('.etcfg-tabla')).toBeFalsy();
+  expect(caja.querySelectorAll('details.et-tree-node').length).toBe(8);
+
+  caja.querySelector('[data-lista-add]').click();
+  const modal = doc.querySelector('.et-modal-back .et-modal');
+  expect(modal).toBeTruthy();
+  const inputs = modal.querySelectorAll('[data-cfg-campo]');
+  expect(inputs.length).toBe(3);
+  inputs[0].value = ' lp / 16140 / exp / es / 2016 ';
+  inputs[1].value = 'Jalisco';
+  inputs[2].value = 'Ojuelos de Jalisco';
+  modal.querySelector('[data-cfg-guardar]').click();
+
+  expect(doc.querySelector('.et-modal-back')).toBeFalsy();
+  const nodos = doc.querySelectorAll('[data-lista="precios.es_ubicaciones"] details.et-tree-node');
+  expect(nodos.length).toBe(8);
+  const nodo = doc.querySelector(
+    '[data-lista="precios.es_ubicaciones"] details[data-permiso="LP/16140/EXP/ES/2016"]'
+  );
+  expect(nodo).toBeTruthy();
+  expect(nodo.querySelectorAll('form.et-fields').length).toBe(2);
+});
+
 test('el aviso de revisar la configuración ya no aparece', async () => {
   const win = await boot('https://siretrac.cne.gob.mx/GasLP/Compras/ListaRegistros');
   await new Promise((r) => setTimeout(r, 10));

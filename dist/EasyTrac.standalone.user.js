@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         EasyTRAC
 // @namespace    easytrac
-// @version      1.1.26
+// @version      1.1.27
 // @description  Toolkit SIRETRAC en un solo sidebar: ACS, acuses, venta, fecha, precios CNE y traspasos.
 // @author       ojuel
 // @match        https://siretrac.cne.gob.mx/*
@@ -25,7 +25,7 @@
   var root = typeof globalThis !== 'undefined' ? globalThis : window;
   var ET = root.EasyTrac = root.EasyTrac || {};
 
-  ET.version = '1.1.26'; /* tools/build.mjs replace con la versión de package.json */
+  ET.version = '1.1.27'; /* tools/build.mjs replace con la versión de package.json */
 
   ET.log = function () {
     try { console.log.apply(console, ['[EasyTrac]'].concat([].slice.call(arguments))); } catch (e) {}
@@ -470,12 +470,38 @@
     }
   }
 
+  /* Código de permiso uniforme: mayúsculas y sin espacios alrededor de las diagonales. */
+  function formatoPermiso(valor) {
+    var txt = valor && typeof valor === 'object'
+      ? (valor.nombre || valor.codigo || valor.permiso || valor.id || '')
+      : valor;
+    var s = String(txt == null ? '' : txt).trim();
+    if (!s) return '';
+    return s.toUpperCase().replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ');
+  }
+
+  function numeroPermiso(valor) {
+    var partes = formatoPermiso(valor).split('/');
+    for (var i = 0; i < partes.length; i++) {
+      if (/^\d+$/.test(partes[i])) return partes[i];
+    }
+    return '';
+  }
+
+  /* Clave de agrupación: el número del permiso agrupa «16140» con «LP/16140/EXP/ES/2016». */
+  function clavePermiso(valor) {
+    return numeroPermiso(valor) || formatoPermiso(valor).replace(/[^A-Z0-9/]/g, '');
+  }
+
   ET.core = ET.core || {};
   ET.core.permisos = {
     escanearPermisos: escanearPermisos,
     permisosDeDocumento: permisosDeDocumento,
     permisoUrlPorId: permisoUrlPorId,
-    permisoDeUrl: permisoDeUrl
+    permisoDeUrl: permisoDeUrl,
+    formatoPermiso: formatoPermiso,
+    numeroPermiso: numeroPermiso,
+    clavePermiso: clavePermiso
   };
 })();
 
@@ -557,6 +583,42 @@
     'transition:margin-right 200ms var(--shub-ease);}' +
     '@media (prefers-reduced-motion:reduce){#shub-root,.shub-pane.on,#shub-root button,.shub-tab,body .content-wrapper,' +
     'body .right-side,body .main-footer,body .main-header .navbar{transition:none;animation:none;}}' +
+    /* Ventana emergente con fondo oscurecido y árboles colapsables. */
+    '.et-modal-back{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:16px;}' +
+    '.et-modal{width:min(680px,100%);max-height:90vh;display:flex;flex-direction:column;background:var(--ui-bg);border:1px solid var(--ui-border-strong);color:var(--ui-fg);font:400 14px/1.43 var(--ui-font);box-shadow:0 8px 32px rgba(0,0,0,.2);}' +
+    '.et-modal *{box-sizing:border-box;}' +
+    '.et-modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-bottom:1px solid var(--ui-border);}' +
+    '.et-modal-head strong{font-weight:400;font-size:14px;overflow-wrap:anywhere;}' +
+    '.et-modal-x{width:28px;height:28px;padding:0;border:1px solid var(--ui-border-input);background:var(--ui-bg);color:var(--ui-muted);font:inherit;cursor:pointer;}' +
+    '.et-modal-x:hover{background:var(--ui-border);color:var(--ui-fg);}' +
+    '.et-modal-body{padding:12px;overflow:auto;min-height:0;flex:1;}' +
+    '.et-modal-foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid var(--ui-border);}' +
+    '.et-modal-foot button{padding:7px 12px;border:1px solid var(--ui-border-input);background:var(--ui-bg);color:var(--ui-fg);font:inherit;font-size:13px;cursor:pointer;}' +
+    '.et-modal-foot button:hover{background:var(--ui-border);}' +
+    '.et-modal-foot .et-primary{background:var(--ui-primary);border-color:var(--ui-primary);color:#fff;}' +
+    '.et-modal-foot .et-primary:hover{background:var(--ui-primary-hover);}' +
+    '.et-modal-foot .et-danger{border-color:var(--ui-danger);color:var(--ui-danger);}' +
+    '.et-modal-foot .et-danger:hover{background:var(--ui-err-bg);}' +
+    '.et-tree{display:grid;gap:8px;}' +
+    '.et-tree>details{border:1px solid var(--ui-border);background:var(--ui-bg);}' +
+    '.et-tree>details>summary{list-style:none;cursor:pointer;padding:8px 10px;display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.35;}' +
+    '.et-tree>details>summary::-webkit-details-marker{display:none;}' +
+    '.et-tree>details>summary::before{content:"\\25B8";flex:0 0 auto;color:var(--ui-muted);}' +
+    '.et-tree>details[open]>summary::before{content:"\\25BE";}' +
+    '.et-tree>details>summary:hover{background:#f5f5f5;}' +
+    '.et-tree .et-tree-meta{margin-left:auto;color:var(--ui-muted);font-size:12px;text-align:right;}' +
+    '.et-tree-body{padding:10px;border-top:1px solid var(--ui-border);}' +
+    '.et-fields{display:grid;gap:8px;}' +
+    '.et-field{display:grid;grid-template-columns:minmax(96px,132px) minmax(0,1fr);gap:8px;align-items:center;font-size:13px;}' +
+    '.et-field>label,.et-field>span:first-child{color:var(--ui-muted);font-size:12px;}' +
+    '.et-field input,.et-field select,.et-field textarea{width:100%;min-width:0;padding:6px 7px;border:1px solid var(--ui-border-input);background:var(--ui-bg);color:var(--ui-fg);font:inherit;font-size:13px;}' +
+    '.et-field input[readonly],.et-field .et-value{padding:6px 7px;border:1px solid var(--ui-border);background:#f5f5f5;color:var(--ui-fg);min-width:0;overflow-wrap:anywhere;}' +
+    '.et-form-error{color:var(--ui-danger);font-size:12px;min-height:16px;}' +
+    '.et-modal .etbtn{padding:6px 10px;border:1px solid var(--ui-border-input);background:var(--ui-bg);color:var(--ui-fg);font:inherit;font-size:13px;cursor:pointer;}' +
+    '.et-modal .etbtn:hover{background:var(--ui-border);}' +
+    '.et-modal .etbtn.et-danger{border-color:var(--ui-danger);color:var(--ui-danger);}' +
+    '.et-modal .etbtn.et-primary{background:var(--ui-primary);border-color:var(--ui-primary);color:#fff;}' +
+    '@media (prefers-reduced-motion:reduce){.et-modal,.et-tree>details{transition:none;animation:none;}}' +
     /* jQuery UI sets its own z-index inline; only !important wins here. */
     '#ui-datepicker-div{z-index:2147483647 !important;}';
 
@@ -713,11 +775,71 @@
     return b;
   }
 
+  var modalAbiertos = [];
+  function modal(opts) {
+    opts = opts || {};
+    if (!root) crear();
+    var antes = document.activeElement;
+    var back = document.createElement('div');
+    back.className = 'et-modal-back';
+    var box = document.createElement('div');
+    box.className = 'et-modal';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    if (opts.ancho) box.style.width = 'min(' + opts.ancho + 'px,100%)';
+    var head = document.createElement('div');
+    head.className = 'et-modal-head';
+    var titulo = document.createElement('strong');
+    titulo.textContent = opts.titulo || '';
+    var x = document.createElement('button');
+    x.type = 'button'; x.className = 'et-modal-x'; x.textContent = '\u00D7'; x.setAttribute('aria-label', 'Cerrar');
+    head.appendChild(titulo); head.appendChild(x);
+    var cuerpo = document.createElement('div');
+    cuerpo.className = 'et-modal-body';
+    if (opts.cuerpo && opts.cuerpo.nodeType) cuerpo.appendChild(opts.cuerpo);
+    else cuerpo.innerHTML = opts.cuerpo || '';
+    var pie = document.createElement('div');
+    pie.className = 'et-modal-foot';
+    if (opts.pie && opts.pie.nodeType) pie.appendChild(opts.pie);
+    else pie.innerHTML = opts.pie || '';
+    box.appendChild(head); box.appendChild(cuerpo); box.appendChild(pie);
+    back.appendChild(box);
+    var cerrado = false;
+    function alTeclado(e) {
+      if (e.key === 'Escape' && modalAbiertos.length && modalAbiertos[modalAbiertos.length - 1] === cerradoObj) {
+        e.preventDefault();
+        cerrar();
+      }
+    }
+    function cerrar() {
+      if (cerrado) return;
+      cerrado = true;
+      document.removeEventListener('keydown', alTeclado);
+      var i = modalAbiertos.indexOf(cerradoObj);
+      if (i >= 0) modalAbiertos.splice(i, 1);
+      if (back.parentNode) back.parentNode.removeChild(back);
+      if (antes && typeof antes.focus === 'function') { try { antes.focus(); } catch (e) {} }
+      if (typeof opts.alCerrar === 'function') opts.alCerrar();
+    }
+    var cerradoObj = { cerrar: cerrar, el: box, cuerpo: cuerpo, pie: pie };
+    x.addEventListener('click', cerrar);
+    back.addEventListener('mousedown', function (e) {
+      if (e.target === back && opts.cerrarFondo !== false) cerrar();
+    });
+    document.addEventListener('keydown', alTeclado);
+    document.body.appendChild(back);
+    modalAbiertos.push(cerradoObj);
+    var foco = cuerpo.querySelector('input, select, textarea, button') || x;
+    setTimeout(function () { try { foco.focus(); } catch (e) {} }, 0);
+    return cerradoObj;
+  }
+
   ET.ui = ET.ui || {};
   ET.ui.tab = tab;
   ET.ui.pane = pane;
   ET.ui.engrane = engrane;
   ET.ui.activar = activar;
+  ET.ui.modal = modal;
   ET.ui.root = function () { return root; };
   ET.ui.style = function (css) {
     style();
@@ -1283,7 +1405,154 @@
     return html + '</div>';
   }
 
+  function esListaArbol(c) {
+    if (c.modo === 'arbol') return true;
+    if (c.modo) return false;
+    return columnasLista(c).some(function (col) { return col.clave === 'permiso'; });
+  }
+
+  function formatoPermiso(v) {
+    var core = ET && ET.core && ET.core.permisos;
+    if (core && core.formatoPermiso) return core.formatoPermiso(v);
+    return String(v == null ? '' : v).trim().toUpperCase().replace(/\s*\/\s*/g, '/');
+  }
+
+  function clavePermiso(v) {
+    var core = ET && ET.core && ET.core.permisos;
+    if (core && core.clavePermiso) return core.clavePermiso(v);
+    return formatoPermiso(v);
+  }
+
+  function agruparPorPermiso(c, datos) {
+    var grupos = [];
+    var porClave = {};
+    datos.forEach(function (fila, i) {
+      var valor = fila && fila.permiso ? formatoPermiso(fila.permiso) : '';
+      var clave = clavePermiso(valor) || 'SIN PERMISO';
+      if (!porClave[clave]) {
+        porClave[clave] = { clave: clave, permiso: valor || 'Sin permiso', items: [] };
+        grupos.push(porClave[clave]);
+      } else if (/^\d+$/.test(porClave[clave].permiso) && valor.indexOf('/') !== -1) {
+        porClave[clave].permiso = valor;
+      }
+      porClave[clave].items.push({ fila: fila, i: i });
+    });
+    return grupos;
+  }
+
+  function botonArbol(c, accion, i, texto, aria) {
+    return '<button type="button" class="etcfg-boton' + (accion === 'borrar' ? ' etcfg-peligro' : '') +
+      '" data-lista-' + accion + '="' + esc(c.clave) + '" data-fila="' + i + '" aria-label="' + esc(aria) + '">' +
+      esc(texto) + '</button>';
+  }
+
+  function arbolListaHtml(c) {
+    var cols = columnasLista(c);
+    var st = estadoLista(c);
+    var id = 'cfg-' + c.clave.replace(/[^a-z0-9]+/gi, '-');
+    if (!st.datos.length) {
+      return '<p class="etcfg-vacio">Sin filas. Usa «Añadir».</p>';
+    }
+    var html = '<div class="et-tree" role="tree" aria-labelledby="' + id + '-lbl">';
+    agruparPorPermiso(c, st.datos).forEach(function (g) {
+      html += '<details class="et-tree-node" data-permiso="' + esc(g.permiso) + '"><summary><span>Permiso ' + esc(g.permiso) + '</span>' +
+        '<span class="et-tree-meta">' + g.items.length + ' fila(s)</span></summary><div class="et-tree-body">';
+      g.items.forEach(function (it) {
+        var fila = it.fila || {};
+        html += '<form class="et-fields" data-cfg-fila="' + it.i + '" style="margin-bottom:8px">';
+        cols.forEach(function (col) {
+          var val = fila[col.clave] == null ? '' : String(fila[col.clave]);
+          html += '<div class="et-field"><span>' + esc(col.etiqueta || col.clave) + '</span>' +
+            '<div class="et-value">' + (val ? esc(val) : '—') + '</div></div>';
+        });
+        html += '</form><div style="display:flex;gap:6px;justify-content:flex-end;margin-bottom:10px">' +
+          botonArbol(c, 'editar', it.i, 'Editar', 'Editar la fila ' + (it.i + 1)) +
+          botonArbol(c, 'borrar', it.i, 'Eliminar', 'Eliminar la fila ' + (it.i + 1)) + '</div>';
+      });
+      html += '</div></details>';
+    });
+    return html + '</div>';
+  }
+
+  function abrirFormLista(c, idx) {
+    if (!ET.ui || !ET.ui.modal || !pane) return;
+    var cols = columnasLista(c), st = estadoLista(c);
+    var fila = idx >= 0 ? (st.datos[idx] || {}) : {};
+    var cuerpo = '<form class="et-fields" data-cfg-form>';
+    cols.forEach(function (col, j) {
+      var val = fila[col.clave] == null ? '' : String(fila[col.clave]);
+      var ph = col.clave === 'permiso' ? ' placeholder="16140 o LP/16140/EXP/ES/2016"' : '';
+      cuerpo += '<div class="et-field"><label for="cfg-m-' + c.clave.replace(/[^a-z0-9]+/gi, '-') + '-' + j + '">' +
+        esc(col.etiqueta || col.clave) + '</label><input id="cfg-m-' + c.clave.replace(/[^a-z0-9]+/gi, '-') + '-' + j +
+        '" type="text" data-cfg-campo="' + j + '" value="' + esc(val) + '"' + ph + '></div>';
+    });
+    cuerpo += '<p class="et-form-error" data-cfg-error role="alert"></p></form>';
+    var m = ET.ui.modal({
+      titulo: (idx >= 0 ? 'Editar' : 'Añadir') + ' · ' + c.etiqueta,
+      cuerpo: cuerpo,
+      pie: '<button type="button" data-cfg-cancelar>Cancelar</button>' +
+        '<button type="button" class="et-primary" data-cfg-guardar>Guardar</button>'
+    });
+    m.pie.querySelector('[data-cfg-cancelar]').addEventListener('click', m.cerrar);
+    m.pie.querySelector('[data-cfg-guardar]').addEventListener('click', function () {
+      var valores = {};
+      var error = m.cuerpo.querySelector('[data-cfg-error]');
+      var vacio = false;
+      cols.forEach(function (col, j) {
+        var inp = m.cuerpo.querySelector('[data-cfg-campo="' + j + '"]');
+        var valor = String(inp && inp.value != null ? inp.value : '').trim();
+        if (col.clave === 'permiso' || col.clave === 'origen') valor = formatoPermiso(valor);
+        if (!valor) vacio = true;
+        valores[col.clave] = valor;
+      });
+      if (!valores[cols[0].clave] || (c.clave === 'precios.es_ubicaciones' && vacio)) {
+        if (error) error.textContent = 'Completa los campos obligatorios.';
+        return;
+      }
+      if (idx >= 0) st.datos[idx] = valores;
+      else st.datos.push(valores);
+      guardarLista(c, st.datos);
+      st.editando = null;
+      m.cerrar();
+      refrescarLista(c);
+    });
+  }
+
+  function abrirBorrarLista(c, idx) {
+    var st = estadoLista(c);
+    var fila = st.datos[idx];
+    if (!fila) return;
+    if (!ET.ui || !ET.ui.modal || !pane) {
+      st.datos.splice(idx, 1);
+      guardarLista(c, st.datos);
+      refrescarLista(c);
+      return;
+    }
+    var cols = columnasLista(c);
+    var cuerpo = '<form class="et-fields" data-cfg-borrar>';
+    cols.forEach(function (col) {
+      var val = fila[col.clave] == null ? '' : String(fila[col.clave]);
+      cuerpo += '<div class="et-field"><span>' + esc(col.etiqueta || col.clave) + '</span>' +
+        '<div class="et-value">' + (val ? esc(val) : '—') + '</div></div>';
+    });
+    cuerpo += '</form><p class="et-form-error">Esta acción quita la fila de la configuración guardada.</p>';
+    var m = ET.ui.modal({
+      titulo: 'Eliminar fila',
+      cuerpo: cuerpo,
+      pie: '<button type="button" data-cfg-cancelar>Cancelar</button>' +
+        '<button type="button" class="et-danger" data-cfg-eliminar>Eliminar</button>'
+    });
+    m.pie.querySelector('[data-cfg-cancelar]').addEventListener('click', m.cerrar);
+    m.pie.querySelector('[data-cfg-eliminar]').addEventListener('click', function () {
+      st.datos.splice(idx, 1);
+      guardarLista(c, st.datos);
+      m.cerrar();
+      refrescarLista(c);
+    });
+  }
+
   function cuerpoLista(c) {
+    if (esListaArbol(c)) return arbolListaHtml(c);
     return c.modo === 'tarjetas' ? tarjetasListaHtml(c) : tablaListaHtml(c);
   }
 
@@ -1369,8 +1638,14 @@
       el.getAttribute('data-lista-borrar') || el.getAttribute('data-lista-si') || el.getAttribute('data-lista-no');
     var c = porClave[clave];
     if (!c) return;
-    var st = estadoLista(c);
     var f = +el.getAttribute('data-fila');
+    if (esListaArbol(c)) {
+      if (el.hasAttribute('data-lista-add')) abrirFormLista(c, -1);
+      else if (el.hasAttribute('data-lista-editar')) abrirFormLista(c, f);
+      else if (el.hasAttribute('data-lista-borrar')) abrirBorrarLista(c, f);
+      return;
+    }
+    var st = estadoLista(c);
     if (el.hasAttribute('data-lista-add')) {
       st.datos.push({});
       st.confirmar = -1;
@@ -4581,28 +4856,56 @@ function partesFecha(f) {
     }
 
     function aplicarFiltro() {
-      $('#sa-lista').classList.toggle('sa-filtrando', !!String($('#sa-bus').value || '').trim());
+      const filtrando = !!String($('#sa-bus').value || '').trim();
+      $('#sa-lista').classList.toggle('sa-filtrando', filtrando);
       document.querySelectorAll('#sa-lista .sa-i').forEach(el => {
         const r = filas[+el.dataset.n];
         el.hidden = !(r && coincide(r));
+      });
+      document.querySelectorAll('#sa-lista details.sa-permiso').forEach(d => {
+        const tiene = Array.prototype.some.call(d.querySelectorAll('.sa-i'), el => !el.hidden);
+        d.hidden = !tiene;
+        if (filtrando && tiene) d.open = true;
       });
       actualizarCuenta();
       ocultarTip();
     }
 
     function render() {
-      const cuenta = {};
-      filas.forEach(r => { const g = etiquetaSubtipo(r); cuenta[g] = (cuenta[g] || 0) + 1; });
-      let grupo = '', html = '';
+      const core = ET.core && ET.core.permisos;
+      const grupos = [], porClave = {};
       filas.forEach(r => {
-        const g = etiquetaSubtipo(r);
-        if (g !== grupo) {
-          grupo = g;
-          html += '<div class="sa-grupo" role="presentation">' + esc(g) + '<span>' + cuenta[g] + '</span></div>';
+        let permiso = core && core.formatoPermiso ? core.formatoPermiso(r.perm) : String(r.perm || '').toUpperCase();
+        let clave = core && core.clavePermiso ? core.clavePermiso(permiso) : permiso;
+        clave = clave || 'SIN PERMISO';
+        if (!porClave[clave]) {
+          porClave[clave] = { permiso: permiso || 'Sin permiso', items: [] };
+          grupos.push(porClave[clave]);
+        } else if (/^\d+$/.test(porClave[clave].permiso) && permiso.indexOf('/') !== -1) {
+          porClave[clave].permiso = permiso;
         }
-        html += '<div class="sa-i' + (r.dup ? ' sa-dup' : '') + (r.error ? ' sa-err' : '') +
-          '" role="option" tabindex="-1" data-n="' + r.n + '" aria-selected="' + sel.has(r.n) + '">' +
-          esc(labelDe(r)) + '</div>';
+        porClave[clave].items.push(r);
+      });
+      let html = '';
+      grupos.forEach(g => {
+        const cuenta = {};
+        g.items.forEach(r => { const k = etiquetaSubtipo(r); cuenta[k] = (cuenta[k] || 0) + 1; });
+        html += '<details class="sa-permiso et-tree-node" data-permiso="' + esc(g.permiso) + '">' +
+          '<summary><span>Permiso ' + esc(g.permiso) + '</span>' +
+          '<span class="sa-permiso-meta">' + g.items.length + ' acuse(s)</span></summary>' +
+          '<div class="sa-permiso-body">';
+        let grupo = '';
+        g.items.forEach(r => {
+          const k = etiquetaSubtipo(r);
+          if (k !== grupo) {
+            grupo = k;
+            html += '<div class="sa-grupo" role="presentation">' + esc(k) + '<span>' + cuenta[k] + '</span></div>';
+          }
+          html += '<div class="sa-i' + (r.dup ? ' sa-dup' : '') + (r.error ? ' sa-err' : '') +
+            '" role="option" tabindex="-1" data-n="' + r.n + '" aria-selected="' + sel.has(r.n) + '">' +
+            esc(labelDe(r)) + '</div>';
+        });
+        html += '</div></details>';
       });
       $('#sa-lista').innerHTML = html;
       pintarSel();
@@ -4625,6 +4928,8 @@ function partesFecha(f) {
     function enfocar(n) {
       const row = $('#sa-lista').querySelector('.sa-i[data-n="' + n + '"]');
       if (!row) return;
+      const det = row.closest('details');
+      if (det) det.open = true;
       foco = n; row.focus();
       if (typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' });
       pintarSel();
@@ -5128,6 +5433,16 @@ function partesFecha(f) {
       #sa-panel .sa-grupo{padding:6px 6px 2px;font-size:10px;line-height:1.3;color:#706F6F;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid #e5e5e5}
       #sa-panel .sa-grupo span{float:right}
       #sa-lista.sa-filtrando .sa-grupo{display:none}
+      #sa-panel .sa-permiso{border-bottom:1px solid #e5e5e5}
+      #sa-panel .sa-permiso[hidden]{display:none}
+      #sa-panel .sa-permiso>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;padding:6px;font:400 12px/1.3 var(--ui-font);color:#333;background:#f5f5f5;outline:none}
+      #sa-panel .sa-permiso>summary::-webkit-details-marker{display:none}
+      #sa-panel .sa-permiso>summary::before{content:"\\25B8";color:#706F6F}
+      #sa-panel .sa-permiso[open]>summary::before{content:"\\25BE"}
+      #sa-panel .sa-permiso>summary:hover{background:#e5e5e5}
+      #sa-panel .sa-permiso>summary:focus{outline:1px solid #66afe9}
+      #sa-panel .sa-permiso-meta{margin-left:auto;color:#706F6F;font-size:11px}
+      #sa-panel .sa-permiso-body{padding-left:6px}
       #sa-panel .sa-avisos{font-size:10px;line-height:1.35;color:#C60C0E;margin-top:3px;max-height:72px;overflow:auto}
       #sa-panel .sa-avisos[hidden]{display:none}
       #sa-panel .sa-st{font-size:10px;line-height:1.3;color:#706F6F;min-height:13px;margin-top:3px;word-break:break-word}
@@ -6479,18 +6794,34 @@ function partesFecha(f) {
             cont.innerHTML = '';
             return;
         }
-        var html = '<div class="et-grid-wrap" style="max-height:30vh;margin-bottom:6px;overflow:auto">' +
-            '<table class="et-grid" style="font-size:12px"><thead><tr>' +
-            '<th>Estación</th><th>Permiso</th><th>Días</th><th>Traspasos</th>' +
-            '</tr></thead><tbody>';
+        var grupos = [], porClave = {};
         for (var i = 0; i < estacionesPegadas.length; i++) {
-            var e = estacionesPegadas[i];
-            html += '<tr><td>' + escHtml(e.nombre || '(sin nombre)') + '</td>' +
-                '<td>' + escHtml(e.permiso || '-') + '</td>' +
-                '<td>' + (e.ventas ? e.ventas.length : 0) + '</td>' +
-                '<td>' + (e.traspasos ? e.traspasos.length : 0) + '</td></tr>';
+            var est = estacionesPegadas[i];
+            var core = ET.core && ET.core.permisos;
+            var permiso = core && core.formatoPermiso ? core.formatoPermiso(est.permiso) : String(est.permiso || '').toUpperCase();
+            var clave = core && core.clavePermiso ? core.clavePermiso(permiso) : permiso;
+            clave = clave || 'SIN PERMISO';
+            if (!porClave[clave]) {
+                porClave[clave] = { permiso: permiso || 'Sin permiso', items: [] };
+                grupos.push(porClave[clave]);
+            }
+            porClave[clave].items.push(est);
         }
-        html += '</tbody></table></div>' +
+        var html = '<div class="et-tree" role="tree" style="max-height:30vh;overflow:auto;margin-bottom:6px">';
+        grupos.forEach(function (g) {
+            html += '<details class="et-tree-node"><summary><span>Permiso ' + escHtml(g.permiso) + '</span>' +
+                '<span class="et-tree-meta">' + g.items.length + ' estación(es)</span></summary><div class="et-tree-body">';
+            g.items.forEach(function (e) {
+                html += '<form class="et-fields" style="margin-bottom:8px">' +
+                    '<div class="et-field"><span>Estación</span><div class="et-value">' + escHtml(e.nombre || '(sin nombre)') + '</div></div>' +
+                    '<div class="et-field"><span>Permiso</span><div class="et-value">' + escHtml(g.permiso) + '</div></div>' +
+                    '<div class="et-field"><span>Días</span><div class="et-value">' + (e.ventas ? e.ventas.length : 0) + '</div></div>' +
+                    '<div class="et-field"><span>Traspasos</span><div class="et-value">' + (e.traspasos ? e.traspasos.length : 0) + '</div></div>' +
+                    '</form>';
+            });
+            html += '</div></details>';
+        });
+        html += '</div>' +
             '<button id="siretrac-venta-subir" type="button" style="width:100%;padding:7px 10px;' +
             'border:1px solid var(--ui-border-strong);background:var(--ui-primary);color:#fff;' +
             'border-radius:0;cursor:pointer;font:400 12px/1 var(--ui-font)">Subir todas las estaciones</button>';
@@ -7780,9 +8111,15 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
     m.style.color = err ? '#C60C0E' : '#706F6F';
   }
 
+  function formatoDePermiso(p) {
+    var core = ET && ET.core && ET.core.permisos;
+    if (core && core.formatoPermiso) return core.formatoPermiso(p);
+    return String((p && (p.nombre || p.codigo || p.id)) || '').toUpperCase();
+  }
+
   function totalBulk() {
     return bulkPlanes.reduce(function (n, x) {
-      if (!x.plan) return n;
+      if (!x.plan || x.enviado) return n;
       return n + x.plan.items.length + x.plan.borrar.length;
     }, 0);
   }
@@ -7790,6 +8127,16 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
   function mxn(v) {
     var n = num(v);
     return n == null ? '—' : '$' + n.toFixed(2);
+  }
+
+  function camposFila(f) {
+    var fecha = f.situacion === 'sin precio' ? 'sin precio CNE' : (f.fecha || '—');
+    return '<form class="et-fields" data-cne-fila>' +
+      '<div class="et-field"><span>Lugar</span><div class="et-value">' + esc(f.municipio) + '</div></div>' +
+      '<div class="et-field"><span>Precio actual</span><div class="et-value">' + mxn(f.actual) + ' MXN</div></div>' +
+      '<div class="et-field"><span>Precio nuevo</span><div class="et-value">' + (f.nuevo == null ? '—' : mxn(f.nuevo) + ' MXN') + '</div></div>' +
+      '<div class="et-field"><span>Aplica</span><div class="et-value">' + esc(fecha) + '</div></div>' +
+      '</form>';
   }
 
   function renderBulk(fmt) {
@@ -7804,41 +8151,83 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
       reemplazos += x.plan.borrar.length;
     });
     var html = '';
-    bulkPlanes.forEach(function (x) {
+    if (!bulkPlanes.length) html = '<div class="et-form-error" style="color:var(--ui-muted)">No hay permisos de Gas LP en la tabla.</div>';
+    else html += '<div class="et-tree" role="tree">';
+    bulkPlanes.forEach(function (x, i) {
       var p = x.permiso, plan = x.plan;
       var tipo = x.tipo === 'es' ? 'Estación' : (x.tipo === 'displa' ? 'Planta' : '');
-      html += '<div style="margin-top:8px"><div style="font-size:11px;font-weight:600">' + esc(p.nombre) +
-        (tipo ? ' <span style="font-weight:400;color:#706F6F">· ' + tipo + '</span>' : '') + '</div>';
-      if (x.error) {
-        html += '<div style="color:#C60C0E;font-size:11px">Error: ' + esc(x.error) + '</div></div>';
-        return;
+      var meta = '';
+      if (x.error) meta = 'Error';
+      else if (plan) {
+        var n = plan.items.length, b = plan.borrar.length, igual = plan.cuenta.igual + plan.cuenta.yaPendiente;
+        meta = (n ? n + ' por programar' : '') + (b ? (meta ? ' · ' : '') + b + ' por reemplazar' : '') +
+          (igual ? (meta ? ' · ' : '') + igual + ' ya iguales' : '');
+        if (x.enviado) meta = 'Enviado';
       }
-      html += '<table style="width:100%;border-collapse:collapse;font-size:11px;margin-top:2px">' +
-        '<thead><tr>' +
-        '<th style="text-align:left;font-weight:400;color:#706F6F;border-bottom:1px solid #ddd">Lugar</th>' +
-        '<th style="text-align:right;font-weight:400;color:#706F6F;border-bottom:1px solid #ddd">Actual</th>' +
-        '<th style="text-align:right;font-weight:400;color:#706F6F;border-bottom:1px solid #ddd">Nuevo</th>' +
-        '<th style="text-align:left;font-weight:400;color:#706F6F;border-bottom:1px solid #ddd;padding-left:4px">Aplica</th>' +
-        '</tr></thead><tbody>';
-      plan.filas.forEach(function (f) {
-        var fecha = f.situacion === 'sin precio' ? 'sin precio CNE' : (f.fecha ? esc(f.fecha) : '—');
-        var color = f.situacion === 'igual' || f.situacion === 'programado' ? '#706F6F' : 'inherit';
-        html += '<tr style="color:' + color + '">' +
-          '<td style="padding:1px 0;border-bottom:1px solid #f0f0f0">' + esc(f.municipio) + '</td>' +
-          '<td style="text-align:right;border-bottom:1px solid #f0f0f0">' + mxn(f.actual) + '</td>' +
-          '<td style="text-align:right;border-bottom:1px solid #f0f0f0">' + (f.nuevo == null ? '—' : mxn(f.nuevo)) + '</td>' +
-          '<td style="padding-left:4px;border-bottom:1px solid #f0f0f0">' + fecha + '</td>' +
-          '</tr>';
-      });
-      html += '</tbody></table></div>';
+      if (!meta) meta = 'Sin cambios';
+      html += '<details class="et-tree-node"' + (x.error ? ' open' : '') + ' data-permiso="' + esc(formatoDePermiso(p)) + '">' +
+        '<summary><span>' + esc(formatoDePermiso(p)) + '</span>' +
+        (tipo ? '<span style="color:var(--ui-muted)">· ' + tipo + '</span>' : '') +
+        '<span class="et-tree-meta">' + esc(meta) + '</span></summary>' +
+        '<div class="et-tree-body">';
+      if (x.error) {
+        html += '<div class="et-form-error">Error: ' + esc(x.error) + '</div>';
+      } else {
+        plan.filas.forEach(function (f) {
+          html += camposFila(f);
+        });
+        if (!x.enviado && (plan.items.length || plan.borrar.length)) {
+          html += '<form class="et-fields" data-cne-accion="' + i + '">' +
+            '<div class="et-field"><span>Permiso</span><div class="et-value">' + esc(formatoDePermiso(p)) +
+              (tipo ? ' · ' + tipo : '') + '</div></div>' +
+            '<div class="et-field"><span>Acción</span><div class="et-value">' +
+              (plan.items.length ? 'Programar ' + plan.items.length + ' precio(s)' : '') +
+              (plan.items.length && plan.borrar.length ? ' y ' : '') +
+              (plan.borrar.length ? 'reemplazar ' + plan.borrar.length + ' programado(s)' : '') +
+              '</div></div>' +
+            '<div class="et-field"><span>Fecha de aplicación</span><div class="et-value">' + esc(fmt.aplicaTxt) + ' ' + esc(fmt.hora) + '</div></div>' +
+            '</form>' +
+            '<button type="button" class="etbtn" style="margin-top:8px;padding:6px 10px;border:1px solid var(--ui-border-input);background:var(--ui-bg);color:var(--ui-fg);font:inherit;font-size:13px;cursor:pointer" data-cne-enviar="' + i + '">Programar este permiso</button>';
+        }
+      }
+      html += '</div></details>';
     });
-    if (!bulkPlanes.length) html = '<div style="font-size:12px">No hay permisos de Gas LP en la tabla.</div>';
+    if (bulkPlanes.length) html += '</div>';
     box.innerHTML = html;
     var btn = document.getElementById('cne-bulk-send');
     if (btn) btn.style.display = total ? 'block' : 'none';
     decirBulk('Revisados ' + bulkPlanes.length + ' permisos · ' + nuevos + ' por programar' +
       (reemplazos ? ' · ' + reemplazos + ' por reemplazar' : '') +
       (iguales ? ' · ' + iguales + ' ya iguales' : '') + ' · MXN · ' + fmt.aplicaTxt + ' ' + fmt.hora);
+  }
+
+  function abrirEnvio(lista, fmt, titulo) {
+    if (!Array.isArray(lista) || !lista.length || !ET.ui || !ET.ui.modal) return;
+    var codigos = lista.map(function (x) { return formatoDePermiso(x.permiso); }).join(', ');
+    var items = lista.reduce(function (n, x) { return n + x.plan.items.length; }, 0);
+    var borrar = lista.reduce(function (n, x) { return n + x.plan.borrar.length; }, 0);
+    var cuerpo = '<form class="et-fields" data-cne-form>' +
+      '<div class="et-field"><label>Permiso</label><div class="et-value">' + esc(codigos) + '</div></div>' +
+      '<div class="et-field"><label>Acción</label><div class="et-value">' +
+        (items ? 'Programar ' + items + ' precio(s)' : '') + (items && borrar ? ' y ' : '') +
+        (borrar ? 'reemplazar ' + borrar + ' ya programado(s)' : '') + '</div></div>' +
+      '<div class="et-field"><label>Fecha de aplicación</label><div class="et-value">' + esc(fmt.aplicaTxt) + '</div></div>' +
+      '<div class="et-field"><label>Hora</label><div class="et-value">' + esc(fmt.hora) + '</div></div>' +
+      '<p class="et-form-error" data-cne-error></p>' +
+      '</form>';
+    var m = ET.ui.modal({
+      titulo: titulo || 'Confirmar envío',
+      cuerpo: cuerpo,
+      pie: '<button type="button" data-cne-cancelar>Cancelar</button>' +
+        '<button type="button" class="et-primary" data-cne-confirmar>Programar</button>',
+      alCerrar: function () {}
+    });
+    m.pie.querySelector('[data-cne-cancelar]').addEventListener('click', m.cerrar);
+    m.pie.querySelector('[data-cne-confirmar]').addEventListener('click', function () {
+      if (bulkCargando) return;
+      m.cerrar();
+      enviarLista(lista, fmt);
+    });
   }
 
   function planDe(x, estado, fmt) {
@@ -7929,16 +8318,9 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
     }
   }
 
-  async function enviarBulk() {
+  async function enviarLista(lista, fmt) {
     if (bulkCargando) return;
-    var total = totalBulk();
-    if (!total) return;
-    if (Date.now() - bulkVisto > 30 * 60e3) { decirBulk('La revisión tiene más de 30 min; vuelve a revisar.', true); return; }
-    var fmt = formatoFecha(porDefecto());
-    var enviables = bulkPlanes.filter(function (x) { return !x.error; });
-    var aBorrar = enviables.reduce(function (n, x) { return n + x.plan.borrar.length; }, 0);
-    if (!confirm('¿Programar ' + (total - aBorrar) + ' precios' + (aBorrar ? ' y reemplazar ' + aBorrar + ' ya programados' : '') +
-      ' en ' + enviables.length + ' permisos a las ' + fmt.aplicaTxt + ' ' + fmt.hora + '? No se pueden modificar después.')) return;
+    if (!Array.isArray(lista) || !lista.length) return;
     var btn = document.getElementById('cne-bulk-send');
     bulkCargando = true;
     if (btn) btn.disabled = true;
@@ -7947,20 +8329,21 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
     try {
       todos = await listaPermisos();
       origen = permisoActivo();
-      for (var i = 0; i < enviables.length; i++) {
-        var x = enviables[i], p = x.permiso;
-        decirBulk('Enviando ' + (p.nombre || p.id) + ' (' + (i + 1) + '/' + enviables.length + ')…');
+      for (var i = 0; i < lista.length; i++) {
+        var x = lista[i], p = x.permiso;
+        decirBulk('Enviando ' + formatoDePermiso(p) + ' (' + (i + 1) + '/' + lista.length + ')…');
         try {
           await activaPermiso(p);
           var estado = await leerPermiso(p, x.tipo, bulkMapa);
           var plan = planDe(x, estado, fmt);
-          if (!plan.items.length && !plan.borrar.length) { fallos.push((p.nombre || p.id) + ': sin cambios'); continue; }
+          if (!plan.items.length && !plan.borrar.length) { fallos.push(formatoDePermiso(p) + ': sin cambios'); continue; }
           await aplicarPlan(x.tipo, plan);
+          x.enviado = true;
           okPerm++;
           okFilas += plan.items.length;
           okBorrar += plan.borrar.length;
         } catch (e) {
-          fallos.push((p.nombre || p.id) + ': ' + e.message);
+          fallos.push(formatoDePermiso(p) + ': ' + e.message);
         }
       }
     } catch (e) {
@@ -7972,23 +8355,45 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
       bulkCargando = false;
       if (btn) btn.disabled = false;
     }
+    renderBulk(fmt);
     decirBulk('Enviado: ' + okPerm + ' permisos · ' + okFilas + ' precios · ' + okBorrar + ' reemplazados' +
       (fallos.length ? ' · fallos: ' + fallos.join('; ') : ''), fallos.length > 0);
     console.log('CNE bulk', { okPerm: okPerm, okFilas: okFilas, okBorrar: okBorrar, fallos: fallos });
   }
 
+  function enviarBulk() {
+    if (bulkCargando) return;
+    var total = totalBulk();
+    if (!total) return;
+    if (Date.now() - bulkVisto > 30 * 60e3) { decirBulk('La revisión tiene más de 30 min; vuelve a revisar.', true); return; }
+    var fmt = formatoFecha(porDefecto());
+    var enviables = bulkPlanes.filter(function (x) {
+      return !x.error && !x.enviado && x.plan && (x.plan.items.length || x.plan.borrar.length);
+    });
+    if (!enviables.length) return;
+    abrirEnvio(enviables, fmt, 'Confirmar envío de ' + enviables.length + ' permiso(s)');
+  }
+
   function iniciarBulk() {
     if (typeof document === 'undefined' || !/\/OrdenDePedido\/Permisos/i.test(location.href)) return;
     if (document.getElementById('cne-bulk-run')) return;
-    var panel = ET.ui.tab('precios-cne-bulk', 'Precios CNE', 61, 340);
+    var panel = ET.ui.tab('precios-cne-bulk', 'Precios CNE', 61, 380);
     panel.innerHTML =
-      '<div style="font-size:12px;color:#706F6F;padding:2px 0">Actualiza todos los permisos de Gas LP (planta y estación) con la CNE.</div>' +
-      '<button id="cne-bulk-run" type="button" style="width:100%;border:0;background:#2EA836;color:#fff;padding:6px 14px;font:inherit;cursor:pointer;margin:4px 0">Revisar permisos</button>' +
-      '<div id="cne-bulk-msg" style="color:#706F6F;font-size:12px">Listo para revisar.</div>' +
-      '<div id="cne-bulk-list" style="margin-top:6px"></div>' +
-      '<button id="cne-bulk-send" type="button" style="display:none;width:100%;border:0;background:#C60C0E;color:#fff;padding:6px 14px;font:inherit;cursor:pointer;margin:6px 0">Confirmar y enviar</button>';
+      '<div style="font-size:12px;color:var(--ui-muted);padding:2px 0">Actualiza todos los permisos de Gas LP (planta y estación) con la CNE.</div>' +
+      '<button id="cne-bulk-run" type="button" style="width:100%;border:0;background:var(--ui-primary);color:#fff;padding:7px 14px;font:inherit;cursor:pointer;margin:4px 0">Revisar permisos</button>' +
+      '<div id="cne-bulk-msg" style="color:var(--ui-muted);font-size:12px">Listo para revisar.</div>' +
+      '<div id="cne-bulk-list" style="margin-top:8px"></div>' +
+      '<button id="cne-bulk-send" type="button" style="display:none;width:100%;border:0;background:var(--ui-danger);color:#fff;padding:7px 14px;font:inherit;cursor:pointer;margin:8px 0">Confirmar y enviar</button>';
     document.getElementById('cne-bulk-run').addEventListener('click', revisarBulk);
     document.getElementById('cne-bulk-send').addEventListener('click', enviarBulk);
+    document.getElementById('cne-bulk-list').addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('[data-cne-enviar]') : null;
+      if (!b) return;
+      var x = bulkPlanes[+b.getAttribute('data-cne-enviar')];
+      if (!x || !x.plan || bulkCargando) return;
+      if (Date.now() - bulkVisto > 30 * 60e3) { decirBulk('La revisión tiene más de 30 min; vuelve a revisar.', true); return; }
+      abrirEnvio([x], formatoFecha(porDefecto()), 'Programar permiso ' + formatoDePermiso(x.permiso));
+    });
   }
 
   if (ET && ET.config && typeof ET.config.add === 'function') {
@@ -8175,17 +8580,33 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
       box.innerHTML = '<div style="font-size:11px;color:#706F6F">Sin registros todavía.</div>';
       return;
     }
-    var html = '<table style="width:100%;border-collapse:collapse;font-size:10px;line-height:1.3">' +
-      '<thead><tr><th style="text-align:left;border-bottom:1px solid #ccc">Registro</th>' +
-      '<th style="text-align:left;border-bottom:1px solid #ccc">Fecha</th>' +
-      '<th style="text-align:left;border-bottom:1px solid #ccc">Comercializadora</th></tr></thead><tbody>';
+    var core = ET.core && ET.core.permisos;
+    var grupos = [], porClave = {};
     lista.forEach(function (r) {
-      html += '<tr><td style="padding:2px 0;border-bottom:1px solid #eee">' + esc(r.n) + '</td>' +
-        '<td style="border-bottom:1px solid #eee;white-space:nowrap">' + esc(r.f) + ' ' + esc(r.h) + '</td>' +
-        '<td style="border-bottom:1px solid #eee;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' +
-        esc(r.comercializadora) + '">' + esc(r.comercializadora) + '</td></tr>';
+      var permiso = String(r.n || '').split('/').slice(0, 2).join('/');
+      if (core && core.formatoPermiso) permiso = core.formatoPermiso(permiso);
+      var clave = core && core.clavePermiso ? core.clavePermiso(permiso) : permiso;
+      clave = clave || 'SIN PERMISO';
+      if (!porClave[clave]) {
+        porClave[clave] = { permiso: permiso || 'Sin permiso', items: [] };
+        grupos.push(porClave[clave]);
+      }
+      porClave[clave].items.push(r);
     });
-    box.innerHTML = html + '</tbody></table>';
+    var html = '<div class="et-tree" role="tree">';
+    grupos.forEach(function (g) {
+      html += '<details class="et-tree-node"><summary><span>Permiso ' + esc(g.permiso) + '</span>' +
+        '<span class="et-tree-meta">' + g.items.length + ' registro(s)</span></summary><div class="et-tree-body">';
+      g.items.forEach(function (r) {
+        html += '<form class="et-fields" style="margin-bottom:8px">' +
+          '<div class="et-field"><span>Registro</span><div class="et-value">' + esc(r.n) + '</div></div>' +
+          '<div class="et-field"><span>Fecha</span><div class="et-value">' + esc(r.f) + ' ' + esc(r.h) + '</div></div>' +
+          '<div class="et-field"><span>Comercializadora</span><div class="et-value">' + esc(r.comercializadora) + '</div></div>' +
+          '</form>';
+      });
+      html += '</div></details>';
+    });
+    box.innerHTML = html + '</div>';
   }
 
   function registrar(num) {
@@ -8589,6 +9010,18 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
       (estado.visto ? ' · ' + estado.visto : '');
   }
 
+  function formatoPermiso(v) {
+    var core = ET && ET.core && ET.core.permisos;
+    if (core && core.formatoPermiso) return core.formatoPermiso(v);
+    return String(v == null ? '' : v).trim().toUpperCase().replace(/\s*\/\s*/g, '/');
+  }
+
+  function clavePermiso(v) {
+    var core = ET && ET.core && ET.core.permisos;
+    if (core && core.clavePermiso) return core.clavePermiso(v);
+    return formatoPermiso(v);
+  }
+
   function pintarTabla() {
     var box = document.getElementById('cp-tabla');
     if (!box) return;
@@ -8597,29 +9030,37 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
       box.innerHTML = '<div style="font-size:12px;color:var(--ui-muted,#706F6F)">Sin registros con este filtro.</div>';
       return;
     }
-    var html = '<table style="width:100%;border-collapse:collapse;font-size:11px;line-height:1.35">' +
-      '<thead><tr>' +
-      '<th style="text-align:left;border-bottom:1px solid var(--ui-border,#ccc)">Registro</th>' +
-      '<th style="text-align:left;border-bottom:1px solid var(--ui-border,#ccc)">Compra</th>' +
-      '<th style="text-align:left;border-bottom:1px solid var(--ui-border,#ccc)">Vendedor</th>' +
-      '<th style="text-align:right;border-bottom:1px solid var(--ui-border,#ccc)">Sol.</th>' +
-      '<th style="text-align:right;border-bottom:1px solid var(--ui-border,#ccc)">Ent.</th>' +
-      '<th style="text-align:right;border-bottom:1px solid var(--ui-border,#ccc)">$</th>' +
-      '<th style="text-align:left;border-bottom:1px solid var(--ui-border,#ccc)">Estado</th>' +
-      '</tr></thead><tbody>';
+    var grupos = [], porClave = {};
     filas.forEach(function (f) {
-      html += '<tr>' +
-        '<td style="border-bottom:1px solid var(--ui-border,#eee);white-space:nowrap">' + esc(f.registro) + '</td>' +
-        '<td style="border-bottom:1px solid var(--ui-border,#eee);white-space:nowrap">' + esc(f.fechaCompra) + '</td>' +
-        '<td style="border-bottom:1px solid var(--ui-border,#eee);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(f.vendedor) + '">' + esc(f.vendedor) + '</td>' +
-        '<td style="border-bottom:1px solid var(--ui-border,#eee);text-align:right">' + f.solicitado.toFixed(2) + '</td>' +
-        '<td style="border-bottom:1px solid var(--ui-border,#eee);text-align:right">' + f.entregado.toFixed(2) + '</td>' +
-        '<td style="border-bottom:1px solid var(--ui-border,#eee);text-align:right">' + f.precio.toFixed(2) + '</td>' +
-        '<td style="border-bottom:1px solid var(--ui-border,#eee);white-space:nowrap"><b>' + esc(f.estado) + '</b>' +
-        (f.transito ? ' <span style="font-size:10px">tránsito</span>' : '') + '</td>' +
-        '</tr>';
+      var valor = formatoPermiso(f.permiso);
+      var clave = clavePermiso(valor) || 'SIN PERMISO';
+      if (!porClave[clave]) {
+        porClave[clave] = { permiso: valor || 'Sin permiso', items: [] };
+        grupos.push(porClave[clave]);
+      }
+      porClave[clave].items.push(f);
     });
-    box.innerHTML = html + '</tbody></table>';
+    var html = '<div class="et-tree" role="tree">';
+    grupos.forEach(function (g) {
+      html += '<details class="et-tree-node"><summary><span>Permiso ' + esc(g.permiso) + '</span>' +
+        '<span class="et-tree-meta">' + g.items.length + ' registro(s)</span></summary><div class="et-tree-body">';
+      g.items.forEach(function (f) {
+        html += '<form class="et-fields" style="margin-bottom:8px">' +
+          '<div class="et-field"><span>Registro</span><div class="et-value">' + esc(f.registro) + '</div></div>' +
+          '<div class="et-field"><span>Compra</span><div class="et-value">' + esc(f.fechaCompra) + '</div></div>' +
+          '<div class="et-field"><span>Vendedor</span><div class="et-value">' + esc(f.vendedor) + '</div></div>' +
+          '<div class="et-field"><span>Solicitado</span><div class="et-value">' + f.solicitado.toFixed(2) + '</div></div>' +
+          '<div class="et-field"><span>Entregado</span><div class="et-value">' + f.entregado.toFixed(2) + '</div></div>' +
+          '<div class="et-field"><span>Precio</span><div class="et-value">' + f.precio.toFixed(2) + '</div></div>' +
+          '<div class="et-field"><span>Estado</span><div class="et-value">' + esc(f.estado) +
+          (f.transito ? ' · tránsito' : '') + '</div></div>' +
+          '<div class="et-field"><span>Permiso vendedor</span><div class="et-value">' +
+          (f.permisoVendedor ? esc(formatoPermiso(f.permisoVendedor)) : '—') + '</div></div>' +
+          '</form>';
+      });
+      html += '</div></details>';
+    });
+    box.innerHTML = html + '</div>';
   }
 
   function pintarFiltros() {
@@ -10324,35 +10765,59 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
     const maxRows = 500; // shortcut: tope de render, subir si la matriz es mayor y hace falta verla toda.
     const shown = preview.slice(0, maxRows);
     const regDate = parseDate(ui.registrationDate.value);
-    const table = el('table');
-    const head = el('thead');
-    const headRow = el('tr');
-    for (const title of ['Estación', 'Destino', 'Origen', 'Fecha operación', 'Fecha registro', 'Volumen kg', 'Estado']) {
-      headRow.append(el('th', '', title));
-    }
-    head.append(headRow);
-    table.append(head);
-
-    const body = el('tbody');
+    const core = ET && ET.core && ET.core.permisos;
+    const grupos = [];
+    const porClave = {};
     for (const row of shown) {
-      const tr = el('tr');
-      tr.append(el('td', '', row.station));
-      tr.append(el('td', '', row.destination ? row.destination.permit : '—'));
-      tr.append(el('td', '', row.source ? row.source.permit : '—'));
-      tr.append(el('td', '', row.date ? displayDate(row.date) : row.rawDate || '—'));
-      tr.append(el('td', '', regDate ? displayDate(regDate) : '—'));
-      tr.append(
-        el('td', 'st-num', row.volumeKg == null ? row.rawVolume || '—' : formatNumber(row.volumeKg))
-      );
-      const statusClass =
-        row.status === 'OK' ? 'st-ok' : row.status === 'Sin mapeo' ? 'st-warn' : 'st-error';
-      const statusCell = el('td');
-      statusCell.append(el('span', 'st-badge ' + statusClass, row.status));
-      tr.append(statusCell);
-      body.append(tr);
+      let permit = row.destination ? row.destination.permit : row.source ? row.source.permit : '';
+      permit = core && core.formatoPermiso ? core.formatoPermiso(permit) : canonicalPermit(permit);
+      let clave = core && core.clavePermiso ? core.clavePermiso(permit) : canonicalPermit(permit);
+      clave = clave || 'SIN PERMISO';
+      if (!porClave[clave]) {
+        porClave[clave] = { permiso: permit || 'Sin permiso', rows: [] };
+        grupos.push(porClave[clave]);
+      }
+      porClave[clave].rows.push(row);
     }
-    table.append(body);
-    ui.preview.append(table);
+    const tree = el('div', 'st-tree');
+    tree.setAttribute('role', 'tree');
+    for (const g of grupos) {
+      const details = el('details', 'st-tree-node');
+      const summary = el('summary');
+      summary.append(el('span', '', 'Permiso ' + g.permiso));
+      summary.append(el('span', 'st-tree-meta', g.rows.length + ' fila(s)'));
+      details.append(summary);
+      const body = el('div', 'st-tree-body');
+      for (const row of g.rows) {
+        const form = el('form', 'st-tfields');
+        const campos = [
+          ['Estación', row.station],
+          ['Destino', row.destination ? row.destination.permit : '—'],
+          ['Origen', row.source ? row.source.permit : '—'],
+          ['Fecha operación', row.date ? displayDate(row.date) : row.rawDate || '—'],
+          ['Fecha registro', regDate ? displayDate(regDate) : '—'],
+          ['Volumen kg', row.volumeKg == null ? row.rawVolume || '—' : formatNumber(row.volumeKg)],
+        ];
+        for (const [label, value] of campos) {
+          const field = el('div', 'st-tfield');
+          field.append(el('span', '', label));
+          field.append(el('div', 'st-tvalue', value));
+          form.append(field);
+        }
+        const statusField = el('div', 'st-tfield');
+        statusField.append(el('span', '', 'Estado'));
+        const statusValue = el('div', 'st-tvalue');
+        const statusClass =
+          row.status === 'OK' ? 'st-ok' : row.status === 'Sin mapeo' ? 'st-warn' : 'st-error';
+        statusValue.append(el('span', 'st-badge ' + statusClass, row.status));
+        statusField.append(statusValue);
+        form.append(statusField);
+        body.append(form);
+      }
+      details.append(body);
+      tree.append(details);
+    }
+    ui.preview.append(tree);
 
     if (preview.length > shown.length) {
       ui.preview.append(
@@ -11897,6 +12362,40 @@ function porDefecto() { var d = new Date(Date.now() + (MINUTO_MINIMO + MARGEN_MI
     .st-badge.st-ok { background: #dff0d8; color: #3c763d; }
     .st-badge.st-warn { background: #fcf8e3; color: #8a6d3b; }
     .st-badge.st-error { background: #f2dede; color: #a94442; }
+
+    .st-tree { display: grid; gap: 8px; }
+    .st-tree-node { border: 1px solid #ddd; background: #fff; }
+    .st-tree-node > summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      font: 400 12px/1.35 'Geist Pixel', ui-monospace, monospace;
+    }
+    .st-tree-node > summary::-webkit-details-marker { display: none; }
+    .st-tree-node > summary::before { content: "\\25B8"; color: #706F6F; }
+    .st-tree-node[open] > summary::before { content: "\\25BE"; }
+    .st-tree-node > summary:hover { background: #f5f5f5; }
+    .st-tree-meta { margin-left: auto; color: #706F6F; font-size: 11px; }
+    .st-tree-body { padding: 10px; border-top: 1px solid #e5e5e5; }
+    .st-tfields { display: grid; gap: 6px; margin-bottom: 10px; }
+    .st-tfield {
+      display: grid;
+      grid-template-columns: minmax(96px, 132px) minmax(0, 1fr);
+      gap: 8px;
+      align-items: center;
+    }
+    .st-tfield > span:first-child { color: #706F6F; font-size: 11px; }
+    .st-tvalue {
+      padding: 5px 7px;
+      border: 1px solid #e5e5e5;
+      background: #f5f5f5;
+      color: #333;
+      font: 400 12px/1.4 'Geist Pixel', ui-monospace, monospace;
+      overflow-wrap: anywhere;
+    }
 
     .st-table-wrap {
       border: 1px solid #ddd;

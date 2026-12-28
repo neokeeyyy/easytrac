@@ -155,17 +155,33 @@
       box.innerHTML = '<div style="font-size:11px;color:#706F6F">Sin registros todavía.</div>';
       return;
     }
-    var html = '<table style="width:100%;border-collapse:collapse;font-size:10px;line-height:1.3">' +
-      '<thead><tr><th style="text-align:left;border-bottom:1px solid #ccc">Registro</th>' +
-      '<th style="text-align:left;border-bottom:1px solid #ccc">Fecha</th>' +
-      '<th style="text-align:left;border-bottom:1px solid #ccc">Comercializadora</th></tr></thead><tbody>';
+    var core = ET.core && ET.core.permisos;
+    var grupos = [], porClave = {};
     lista.forEach(function (r) {
-      html += '<tr><td style="padding:2px 0;border-bottom:1px solid #eee">' + esc(r.n) + '</td>' +
-        '<td style="border-bottom:1px solid #eee;white-space:nowrap">' + esc(r.f) + ' ' + esc(r.h) + '</td>' +
-        '<td style="border-bottom:1px solid #eee;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' +
-        esc(r.comercializadora) + '">' + esc(r.comercializadora) + '</td></tr>';
+      var permiso = String(r.n || '').split('/').slice(0, 2).join('/');
+      if (core && core.formatoPermiso) permiso = core.formatoPermiso(permiso);
+      var clave = core && core.clavePermiso ? core.clavePermiso(permiso) : permiso;
+      clave = clave || 'SIN PERMISO';
+      if (!porClave[clave]) {
+        porClave[clave] = { permiso: permiso || 'Sin permiso', items: [] };
+        grupos.push(porClave[clave]);
+      }
+      porClave[clave].items.push(r);
     });
-    box.innerHTML = html + '</tbody></table>';
+    var html = '<div class="et-tree" role="tree">';
+    grupos.forEach(function (g) {
+      html += '<details class="et-tree-node"><summary><span>Permiso ' + esc(g.permiso) + '</span>' +
+        '<span class="et-tree-meta">' + g.items.length + ' registro(s)</span></summary><div class="et-tree-body">';
+      g.items.forEach(function (r) {
+        html += '<form class="et-fields" style="margin-bottom:8px">' +
+          '<div class="et-field"><span>Registro</span><div class="et-value">' + esc(r.n) + '</div></div>' +
+          '<div class="et-field"><span>Fecha</span><div class="et-value">' + esc(r.f) + ' ' + esc(r.h) + '</div></div>' +
+          '<div class="et-field"><span>Comercializadora</span><div class="et-value">' + esc(r.comercializadora) + '</div></div>' +
+          '</form>';
+      });
+      html += '</div></details>';
+    });
+    box.innerHTML = html + '</div>';
   }
 
   function registrar(num) {

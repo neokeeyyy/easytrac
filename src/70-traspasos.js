@@ -1566,35 +1566,59 @@
     const maxRows = 500; // shortcut: tope de render, subir si la matriz es mayor y hace falta verla toda.
     const shown = preview.slice(0, maxRows);
     const regDate = parseDate(ui.registrationDate.value);
-    const table = el('table');
-    const head = el('thead');
-    const headRow = el('tr');
-    for (const title of ['Estación', 'Destino', 'Origen', 'Fecha operación', 'Fecha registro', 'Volumen kg', 'Estado']) {
-      headRow.append(el('th', '', title));
-    }
-    head.append(headRow);
-    table.append(head);
-
-    const body = el('tbody');
+    const core = ET && ET.core && ET.core.permisos;
+    const grupos = [];
+    const porClave = {};
     for (const row of shown) {
-      const tr = el('tr');
-      tr.append(el('td', '', row.station));
-      tr.append(el('td', '', row.destination ? row.destination.permit : '—'));
-      tr.append(el('td', '', row.source ? row.source.permit : '—'));
-      tr.append(el('td', '', row.date ? displayDate(row.date) : row.rawDate || '—'));
-      tr.append(el('td', '', regDate ? displayDate(regDate) : '—'));
-      tr.append(
-        el('td', 'st-num', row.volumeKg == null ? row.rawVolume || '—' : formatNumber(row.volumeKg))
-      );
-      const statusClass =
-        row.status === 'OK' ? 'st-ok' : row.status === 'Sin mapeo' ? 'st-warn' : 'st-error';
-      const statusCell = el('td');
-      statusCell.append(el('span', 'st-badge ' + statusClass, row.status));
-      tr.append(statusCell);
-      body.append(tr);
+      let permit = row.destination ? row.destination.permit : row.source ? row.source.permit : '';
+      permit = core && core.formatoPermiso ? core.formatoPermiso(permit) : canonicalPermit(permit);
+      let clave = core && core.clavePermiso ? core.clavePermiso(permit) : canonicalPermit(permit);
+      clave = clave || 'SIN PERMISO';
+      if (!porClave[clave]) {
+        porClave[clave] = { permiso: permit || 'Sin permiso', rows: [] };
+        grupos.push(porClave[clave]);
+      }
+      porClave[clave].rows.push(row);
     }
-    table.append(body);
-    ui.preview.append(table);
+    const tree = el('div', 'st-tree');
+    tree.setAttribute('role', 'tree');
+    for (const g of grupos) {
+      const details = el('details', 'st-tree-node');
+      const summary = el('summary');
+      summary.append(el('span', '', 'Permiso ' + g.permiso));
+      summary.append(el('span', 'st-tree-meta', g.rows.length + ' fila(s)'));
+      details.append(summary);
+      const body = el('div', 'st-tree-body');
+      for (const row of g.rows) {
+        const form = el('form', 'st-tfields');
+        const campos = [
+          ['Estación', row.station],
+          ['Destino', row.destination ? row.destination.permit : '—'],
+          ['Origen', row.source ? row.source.permit : '—'],
+          ['Fecha operación', row.date ? displayDate(row.date) : row.rawDate || '—'],
+          ['Fecha registro', regDate ? displayDate(regDate) : '—'],
+          ['Volumen kg', row.volumeKg == null ? row.rawVolume || '—' : formatNumber(row.volumeKg)],
+        ];
+        for (const [label, value] of campos) {
+          const field = el('div', 'st-tfield');
+          field.append(el('span', '', label));
+          field.append(el('div', 'st-tvalue', value));
+          form.append(field);
+        }
+        const statusField = el('div', 'st-tfield');
+        statusField.append(el('span', '', 'Estado'));
+        const statusValue = el('div', 'st-tvalue');
+        const statusClass =
+          row.status === 'OK' ? 'st-ok' : row.status === 'Sin mapeo' ? 'st-warn' : 'st-error';
+        statusValue.append(el('span', 'st-badge ' + statusClass, row.status));
+        statusField.append(statusValue);
+        form.append(statusField);
+        body.append(form);
+      }
+      details.append(body);
+      tree.append(details);
+    }
+    ui.preview.append(tree);
 
     if (preview.length > shown.length) {
       ui.preview.append(
@@ -3139,6 +3163,40 @@
     .st-badge.st-ok { background: #dff0d8; color: #3c763d; }
     .st-badge.st-warn { background: #fcf8e3; color: #8a6d3b; }
     .st-badge.st-error { background: #f2dede; color: #a94442; }
+
+    .st-tree { display: grid; gap: 8px; }
+    .st-tree-node { border: 1px solid #ddd; background: #fff; }
+    .st-tree-node > summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      font: 400 12px/1.35 'Geist Pixel', ui-monospace, monospace;
+    }
+    .st-tree-node > summary::-webkit-details-marker { display: none; }
+    .st-tree-node > summary::before { content: "\\25B8"; color: #706F6F; }
+    .st-tree-node[open] > summary::before { content: "\\25BE"; }
+    .st-tree-node > summary:hover { background: #f5f5f5; }
+    .st-tree-meta { margin-left: auto; color: #706F6F; font-size: 11px; }
+    .st-tree-body { padding: 10px; border-top: 1px solid #e5e5e5; }
+    .st-tfields { display: grid; gap: 6px; margin-bottom: 10px; }
+    .st-tfield {
+      display: grid;
+      grid-template-columns: minmax(96px, 132px) minmax(0, 1fr);
+      gap: 8px;
+      align-items: center;
+    }
+    .st-tfield > span:first-child { color: #706F6F; font-size: 11px; }
+    .st-tvalue {
+      padding: 5px 7px;
+      border: 1px solid #e5e5e5;
+      background: #f5f5f5;
+      color: #333;
+      font: 400 12px/1.4 'Geist Pixel', ui-monospace, monospace;
+      overflow-wrap: anywhere;
+    }
 
     .st-table-wrap {
       border: 1px solid #ddd;
