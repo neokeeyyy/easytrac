@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         EasyTRAC
 // @namespace    easytrac
-// @version      1.1.30
+// @version      1.1.31
 // @description  Toolkit SIRETRAC en un solo sidebar: ACS, acuses, venta, fecha, precios CNE y traspasos.
 // @author       ojuel
 // @match        https://siretrac.cne.gob.mx/*
@@ -25,7 +25,7 @@
   var root = typeof globalThis !== 'undefined' ? globalThis : window;
   var ET = root.EasyTrac = root.EasyTrac || {};
 
-  ET.version = '1.1.30'; /* tools/build.mjs replace con la versión de package.json */
+  ET.version = '1.1.31'; /* tools/build.mjs replace con la versión de package.json */
 
   ET.log = function () {
     try { console.log.apply(console, ['[EasyTrac]'].concat([].slice.call(arguments))); } catch (e) {}
@@ -525,7 +525,6 @@
     '.et-perm-item:hover{background:#f5f5f5;}' +
     '.et-perm-item.on{border-color:var(--ui-primary);box-shadow:inset 3px 0 0 var(--ui-primary);}' +
     '.et-perm-item:disabled{opacity:.6;cursor:wait;}' +
-    '.et-perm-item small{color:var(--ui-muted);font-size:11px;}' +
     '.et-perm-msg{padding:4px 6px;color:var(--ui-muted);font-size:12px;}' +
     '.et-perm-msg.et-perm-err{color:var(--ui-danger);}' +
     '#shub-root.shub-min #et-perm-trigger{display:none;}';
@@ -598,11 +597,6 @@
         var c = document.createElement('span');
         c.textContent = nombre || p.id;
         b.appendChild(c);
-        if (p.razon) {
-          var r = document.createElement('small');
-          r.textContent = p.razon;
-          b.appendChild(r);
-        }
         b.addEventListener('click', function () { activar(p); });
         box.appendChild(b);
       });

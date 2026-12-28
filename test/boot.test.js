@@ -145,6 +145,8 @@ test('el selector de permisos se superpone al header sin romperlo', async () => 
   const items = panel.querySelectorAll('.et-perm-item');
   expect(items.length).toBe(2);
   expect(items[0].classList.contains('on')).toBe(true);
+  expect(items[0].textContent).toBe('LP/14432/DIST/PLA/2016');
+  expect(items[0].querySelector('small')).toBeFalsy();
   items[1].click();
   await new Promise((r) => setTimeout(r, 20));
   expect(llamadas.length).toBe(1);
