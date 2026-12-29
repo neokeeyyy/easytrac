@@ -2,7 +2,7 @@
 
 const test = require('bun:test').test;
 const assert = require('node:assert');
-const { norm, parsear, parsearEstaciones, parsearES, esSemanaES, parsearReporte, colaDeEstaciones, elegirColumna, resolverFilas, valoresDeLinea, xlsxHojaATexto, rutaHojaReporte } = require('../src/40-venta.js');
+const { norm, parsear, parsearEstaciones, parsearES, esSemanaES, parsearReporte, colaDeEstaciones, elegirColumna, fechaDisponible, resolverFilas, valoresDeLinea, xlsxHojaATexto, rutaHojaReporte } = require('../src/40-venta.js');
 const { readFileSync } = require('node:fs');
 
 
@@ -440,6 +440,15 @@ test('bloque vertical de un dia: bloques por posicion y total sin la palabra TOT
   }
   const r = resolverFilas(res.bloques, filas, 0);
   assert.deepEqual(r.asignaciones.map((a) => a.fila.idVenta), [1, 2, 3, 4, 5, 6, 7, 8]);
+});
+
+test('GetValidaFechaVenta: disponible solo cuando mensaje es 0 (texto o numero), como SIRETRAC', () => {
+  assert.equal(fechaDisponible({ mensaje: '0' }), true);
+  assert.equal(fechaDisponible({ mensaje: 0 }), true);
+  assert.equal(fechaDisponible({ result: true, mensaje: '0' }), true);
+  assert.equal(fechaDisponible({ result: true, mensaje: '1' }), false);
+  assert.equal(fechaDisponible({ mensaje: 'Ya se realizo el registro' }), false);
+  assert.equal(fechaDisponible(null), false);
 });
 
 test('semana ES de una sola estacion: se llena directo y no va a la cola', () => {

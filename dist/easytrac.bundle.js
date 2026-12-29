@@ -6,7 +6,7 @@
   var root = typeof globalThis !== 'undefined' ? globalThis : window;
   var ET = root.EasyTrac = root.EasyTrac || {};
 
-  ET.version = '1.1.35'; /* tools/build.mjs replace con la versión de package.json */
+  ET.version = '1.1.36'; /* tools/build.mjs replace con la versión de package.json */
 
   ET.log = function () {
     try { console.log.apply(console, ['[EasyTrac]'].concat([].slice.call(arguments))); } catch (e) {}
@@ -5694,6 +5694,7 @@ function partesFecha(f) {
             parsearReporte: parsearReporte,
             colaDeEstaciones: colaDeEstaciones,
             elegirColumna: elegirColumna,
+            fechaDisponible: fechaDisponible,
             sectorDesdeCelda: sectorDesdeCelda,
             valoresDeLinea: valoresDeLinea,
             resolverFilas: resolverFilas,
@@ -6323,16 +6324,19 @@ function partesFecha(f) {
 
     // Marca el check verde: primero deja que el validador nativo corra y,
     // si no pinta nada, inyecta el mismo DOM que usa la página validada.
+    // Si el validador rechaza el valor (p. ej. volumen < 1), no lo tapa.
     function forzarCheck($i) {
-        if (!$i || !$i.length) return;
+        if (!$i || !$i.length) return false;
+        var valido = true;
         try {
             $i.trigger('change');
             var form = $i.closest('form');
             if (form.length && form.validate) {
-                form.validate().element($i);
+                valido = form.validate().element($i);
             }
         } catch (err) {}
-        if (tieneCheck($i)) return;
+        if (valido === false) return false;
+        if (tieneCheck($i)) return true;
         var id = $i.attr('id') || '';
         var $grupo = inputGrupo($i);
         var $wrap = $i.closest('.col-sm-12.has-feedback').length ? $i.closest('.col-sm-12.has-feedback') : $i.closest('.col-sm-12');
@@ -6345,6 +6349,7 @@ function partesFecha(f) {
         if ($msgC.length && !$msgC.find('em').length) {
             $msgC.append('<em id="' + id + '-error" class="error help-block" style="display: inline;"></em>');
         }
+        return true;
     }
 
     // Escritura + verificación por campo. Reintenta hasta 3 veces (doble
@@ -6367,10 +6372,10 @@ function partesFecha(f) {
             await sleep(350);
             var $v = $('#' + idVol);
             var $imp = $('#' + idVal);
-            forzarCheck($v);
-            forzarCheck($imp);
-            var volOk = tieneCheck($v) && (esperadoVol === 0 || aNumero($v.val()) !== 0);
-            var impOk = tieneCheck($imp) && (esperadoVal === 0 || aNumero($imp.val()) !== 0);
+            var chkV = forzarCheck($v);
+            var chkI = forzarCheck($imp);
+            var volOk = chkV && tieneCheck($v) && (esperadoVol === 0 || aNumero($v.val()) !== 0);
+            var impOk = chkI && tieneCheck($imp) && (esperadoVal === 0 || aNumero($imp.val()) !== 0);
             ok = volOk && impOk;
         }
         if (ok) {
@@ -6639,6 +6644,12 @@ function partesFecha(f) {
         }
     }
 
+    // Mismo criterio que SIRETRAC (VentaMetodosComunes.js): la fecha está
+    // disponible para registrar cuando `mensaje == 0`, venga como texto o número.
+    function fechaDisponible(respuesta) {
+        return !!respuesta && String(respuesta.mensaje) === '0';
+    }
+
     function fechaYaRegistrada(fecha) {
         return new Promise(function (resolve) {
             $.ajax({
@@ -6647,7 +6658,7 @@ function partesFecha(f) {
                 dataType: 'json',
                 data: { strFechaVenta: fecha },
                 success: function (d) {
-                    resolve(!(d.result === true && d.mensaje === '0'));
+                    resolve(!fechaDisponible(d));
                 },
                 error: function () {
                     resolve('error');
