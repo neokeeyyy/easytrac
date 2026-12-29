@@ -119,6 +119,20 @@ test('esCompraDelPermiso separa comprador y vendedor y tolera listas sin id', fu
   assert.equal(acs.esCompraDelPermiso({}, { id: '77', codigo: 'LP/77' }, 'idVendedor'), true);
 });
 
+test('Recepcionar filtra por permiso comprador, no por vendedor', function () {
+  const it = {
+    idEstatus: 4,
+    fechaDespacho: '25/12/2026',
+    idComprador: 3076,
+    idVendedor: 1295,
+    permiso_Vendedor: 'LP/14432/DIST/PLA/2016'
+  };
+  assert.equal(acs.filtroRecepcion(it, { id: '3076' }, { DESDE: '2026-12-21', HASTA: '2026-12-27' }), true);
+  assert.equal(acs.filtroRecepcion(it, { id: '1295' }, { DESDE: '2026-12-21', HASTA: '2026-12-27' }), false);
+  assert.equal(acs.filtroRecepcion(it, null, { DESDE: '2026-12-21', HASTA: '2026-12-27' }), true);
+  assert.equal(acs.filtroRecepcion(it, { id: '3076' }, { DESDE: '2026-12-26', HASTA: '2026-12-27' }), false);
+});
+
 test('un tipo de filtro desconocido o una compra nula no son visibles', function () {
   assert.equal(acs.esCompraVisible(compra(), 'otro', RANGO), false);
   assert.equal(acs.esCompraVisible(null, 'solicitadas', RANGO), false);

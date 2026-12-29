@@ -6,7 +6,7 @@
   var root = typeof globalThis !== 'undefined' ? globalThis : window;
   var ET = root.EasyTrac = root.EasyTrac || {};
 
-  ET.version = '1.1.36'; /* tools/build.mjs replace con la versión de package.json */
+  ET.version = '1.1.37'; /* tools/build.mjs replace con la versión de package.json */
 
   ET.log = function () {
     try { console.log.apply(console, ['[EasyTrac]'].concat([].slice.call(arguments))); } catch (e) {}
@@ -2565,6 +2565,12 @@
   function filtroSolicitadas(f) { return esCompraVisible(f, 'solicitadas'); }
   function filtroAceptadas(f) { return esCompraVisible(f, 'aceptadas'); }
   function filtroEnTransito(it) { return esCompraVisible(it, 'enTransito'); }
+  /* En Recepcionar el permiso activo es el comprador; el vendedor es otro permiso. */
+  function filtroRecepcion(it, permiso, cfg) {
+    if (!esCompraVisible(it, 'enTransito', cfg)) return false;
+    if (!permiso || !permiso.id) return true;
+    return esCompraDelPermiso(it, permiso, 'idComprador');
+  }
   function filtroCerrables(c) { return esCompraVisible(c, 'cerrables'); }
 
   function procesarLote(items, accion, verbo, modulo, permiso) {
@@ -2792,7 +2798,7 @@
 
   function moduloRecepcionar(permiso) {
     return lote(listarRecepcion, function (it) {
-      return filtroEnTransito(it) && esCompraDelPermiso(it, permiso, 'idVendedor');
+      return filtroRecepcion(it, permiso);
     }, recepcionarConCierre, 'Recepcionando', 'Recepcionar', permiso);
   }
 
@@ -3182,7 +3188,7 @@
       }, '/GasLP/Despacho/Index'],
       ['Recepcionar', function (permiso) {
         return lote(listarRecepcion, function (it) {
-          return filtroEnTransito(it) && esCompraDelPermiso(it, permiso, 'idVendedor');
+          return filtroRecepcion(it, permiso);
         }, recepcionarConCierre, 'Recepcionando');
       }, '/GasLP/Recepcion/Index'],
       ['Cerrar', cerrarTodas, '/GasLP/Compras/Index']
@@ -3532,6 +3538,7 @@
       filtroSolicitadas: filtroSolicitadas,
       filtroAceptadas: filtroAceptadas,
       filtroEnTransito: filtroEnTransito,
+      filtroRecepcion: filtroRecepcion,
       filtroCerrables: filtroCerrables,
       cuerpoAceptar: cuerpoAceptar,
       cuerpoGuardarAceptar: cuerpoGuardarAceptar,
