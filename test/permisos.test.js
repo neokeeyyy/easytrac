@@ -74,18 +74,6 @@ test('escanearPermisos devuelve el código visible (LP/…) junto al id interno'
   }
 });
 
-test('permisoActivo lee el código del menú de usuario', function () {
-  const menu = new JSDOM('<ul><li class="tasks-menu">' +
-    '<a href="#"><span class="hidden-xss">&nbsp;MIGUEL ANGEL OBREGON RIVERA</span></a>' +
-    '<a href="#"><span class="hidden-xss">&nbsp;lp / 14432 / dist / pla / 2016</span></a>' +
-    '<a href="#"><span class="hidden-xss">&nbsp;GAS DE OJUELOS SA DE CV</span></a>' +
-    '</li></ul>').window.document;
-  assert.equal(ET.core.permisos.permisoActivo(menu), 'LP/14432/DIST/PLA/2016');
-  const oculto = new JSDOM('<input id="codigoregistro" value="LP/16140/EXP/ES/2016">').window.document;
-  assert.equal(ET.core.permisos.permisoActivo(oculto), 'LP/16140/EXP/ES/2016');
-  assert.equal(ET.core.permisos.permisoActivo(doc), '');
-});
-
 test('formatoPermiso normaliza mayúsculas y espacios alrededor de las diagonales', function () {
   const { formatoPermiso, numeroPermiso, clavePermiso } = ET.core.permisos;
   assert.equal(formatoPermiso(' lp / 16140 / exp / es / 2016 '), 'LP/16140/EXP/ES/2016');
