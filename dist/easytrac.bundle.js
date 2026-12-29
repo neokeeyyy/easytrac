@@ -6,7 +6,7 @@
   var root = typeof globalThis !== 'undefined' ? globalThis : window;
   var ET = root.EasyTrac = root.EasyTrac || {};
 
-  ET.version = '1.1.34'; /* tools/build.mjs replace con la versión de package.json */
+  ET.version = '1.1.35'; /* tools/build.mjs replace con la versión de package.json */
 
   ET.log = function () {
     try { console.log.apply(console, ['[EasyTrac]'].concat([].slice.call(arguments))); } catch (e) {}
@@ -2612,9 +2612,9 @@
   }
 
   function moduloAceptar(permiso) {
-    return lote(listarAceptar, function (f) {
-      return filtroSolicitadas(f) && esCompraDelPermiso(f, permiso, 'idVendedor');
-    }, aceptarUna, 'Aceptando', 'Aceptar', permiso);
+    /* El listado del permiso activo ya trae las solicitudes que le corresponden;
+       GetRegistrosCompras no incluye idVendedor y permiso_Vendedor puede ser otro permiso. */
+    return lote(listarAceptar, filtroSolicitadas, aceptarUna, 'Aceptando', 'Aceptar', permiso);
   }
 
   /* ============ MÓDULO: DESPACHAR ============ */
@@ -3172,10 +3172,8 @@
     progReset();
     var total = { cerradas: 0, formatos: 0 };
     var PASOS = [
-      ['Aceptar', function (permiso) {
-        return lote(listarAceptar, function (f) {
-          return filtroSolicitadas(f) && esCompraDelPermiso(f, permiso, 'idVendedor');
-        }, aceptarUna, 'Aceptando');
+      ['Aceptar', function () {
+        return lote(listarAceptar, filtroSolicitadas, aceptarUna, 'Aceptando');
       }, '/GasLP/AceptarRechazarCompras/Index'],
       ['Despachar', function (permiso) {
         return lote(function () { return listarDespacho(permiso); }, function (f) {
